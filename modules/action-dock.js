@@ -288,10 +288,10 @@ export function initActionDock() {
         items.appendChild(makeBtn('透视', ICON_INSPECT, 'is-accent', () => {
           closeAllDocks();
           const mid = getMesId(mesEl);
-          if (P.__lensOS && typeof P.__lensOS.openWorkshop === 'function') {
-            P.__lensOS.openWorkshop('inspector', { mesId: mid, subTab: 'response' });
+          if (P.__lensOS && typeof P.__lensOS.openInspector === 'function') {
+            P.__lensOS.openInspector({ mesId: mid, subTab: 'response' });
           } else {
-            notify('透镜工坊尚未加载完成', 'info');
+            notify('提示词透视模块正在就绪，请稍后再试', 'info');
           }
         }));
       }

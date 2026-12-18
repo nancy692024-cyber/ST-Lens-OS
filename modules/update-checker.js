@@ -6,7 +6,7 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.6.3';
+export const CURRENT_VERSION = '2.7.0';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
@@ -15,6 +15,16 @@ const STORAGE_KEY = 'lens_os_update_prefs_v4';
 const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却
 
 export const CHANGELOG = [
+  {
+    version: '2.7.0',
+    date: '2026-12-18',
+    title: '悬浮窗升级 4 标签并缝合防路由/转义/防截断 · 聊天底栏红鸟风低透明 Token 透视 · 工坊 02 升级为 API 与预设快切',
+    items: [
+      '悬浮猫爪升级为 4 标签页（⚡ 快捷 / 📋 条目 / ✨ 预设 / 🛡️ 护航），将原生思考、防路由与去引信（1档清洗/2档降权+会话盐+破甲温和化）、输入转义（网关JSON/紧凑码点/Unicode/注音+范围自选+自动响应还原）、防截断（流式幕布真流2/流式分段JSON真流1/工具通道非流+防早停尾注+断流静默收尾）全部独立收进第 4 标签页，各项均可选开关、一键全关直通。',
+      '参考红鸟工具箱交互：每条 AI 回复最底部居中显示小巧低透明度 Token 数值（展开左侧操作条时自动淡出不遮挡），点击即可在聊天内直接弹出提示词与 AI 原文透视窗（支持缓存历史楼层 Token）。',
+      '将提示词透视移出首页工坊，工坊 02 替换为「⚡ 02 · API 与对话预设快切」，支持一站式切换连接配置、渠道/模型与对话预设并直达悬浮窗护航页。',
+    ],
+  },
   {
     version: '2.6.3',
     date: '2026-12-18',

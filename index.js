@@ -1,8 +1,8 @@
 /* =========================================================================
- * 透镜前端重构插件 (Lens OS) v2.6.3 — SillyTavern 原生扩展插件入口（极速懒加载架构）
+ * 透镜前端重构插件 (Lens OS) v2.7.0 — SillyTavern 原生扩展插件入口（极速懒加载架构）
  * 整合：沉浸暗幕主题 + 透镜全局脚本 + 原版 ☰ 中控台 + 预设悬浮窗 + 楼层折叠胶囊 + 纯净首页角色卡中心
  * 工坊 01~06（按需懒加载，不拖慢启动）：
- *   01 新手 & 平台迁移保姆指南 · 02 提示词透视与 AI 原始回复 · 03 智能导入与内置预设
+ *   01 新手 & 平台迁移保姆指南 · 02 API 连接与对话预设快切（提示词透视已内置聊天底栏 Token） · 03 智能导入与内置预设
  *   04 酒馆菜单自选 · 05 插件美化与 AI 文档 · 06 版本更新与一键升级
  * ========================================================================= */
 import {
@@ -15,7 +15,7 @@ import { initCoreLens } from './modules/core-lens.js';
 import { initPresetFloat } from './modules/preset-float.js';
 import { initHomeHub } from './modules/home-hub.js';
 
-const CURRENT_VERSION = '2.6.3';
+const CURRENT_VERSION = '2.7.0';
 
 function scheduleIdle(P, fn, delayMs = 120) {
   P.setTimeout(() => {
@@ -55,7 +55,7 @@ function mountExtensionsSettingsCard(openWorkshop, ensureUpdateChecker) {
         <div class="lens-ext-grid">
           <button type="button" class="lens-ext-btn" id="lens-ext-open-guide">📖 新手与迁移指南</button>
           <button type="button" class="lens-ext-btn" id="lens-ext-open-imp">📥 导入 &amp; 内置预设</button>
-          <button type="button" class="lens-ext-btn" id="lens-ext-open-insp">🔍 提示词与原文透视</button>
+          <button type="button" class="lens-ext-btn" id="lens-ext-open-api">⚡ API 与对话预设</button>
           <button type="button" class="lens-ext-btn" id="lens-ext-open-theme">🎨 插件皮肤与文档</button>
           <button type="button" class="lens-ext-btn" id="lens-ext-open-upd">📋 更新日志与设置</button>
           <button type="button" class="lens-ext-btn lens-ext-btn-accent" id="lens-ext-update-now">⚡ 一键更新插件</button>
@@ -68,7 +68,7 @@ function mountExtensionsSettingsCard(openWorkshop, ensureUpdateChecker) {
 
   wrapper.querySelector('#lens-ext-open-ws').addEventListener('click', () => openWorkshop('home'));
   wrapper.querySelector('#lens-ext-open-guide').addEventListener('click', () => openWorkshop('guide'));
-  wrapper.querySelector('#lens-ext-open-insp').addEventListener('click', () => openWorkshop('inspector'));
+  wrapper.querySelector('#lens-ext-open-api').addEventListener('click', () => openWorkshop('apiHub'));
   wrapper.querySelector('#lens-ext-open-theme').addEventListener('click', () => openWorkshop('theme'));
   wrapper.querySelector('#lens-ext-open-imp').addEventListener('click', () => openWorkshop('importer'));
   wrapper.querySelector('#lens-ext-open-upd').addEventListener('click', () => openWorkshop('updates'));
@@ -123,6 +123,7 @@ function bootLensOS() {
       homeHub: null,
       presetFloat: null,
       menuCustomizer: null,
+      apiPresetHub: null,
       promptInspector: null,
       smartImporter: null,
       newbieGuide: null,
@@ -135,6 +136,7 @@ function bootLensOS() {
       newbieGuide: null,
       smartImporter: null,
       updateChecker: null,
+      apiPresetHub: null,
       menuCustomizer: null,
       promptInspector: null,
     };
@@ -173,9 +175,15 @@ function bootLensOS() {
       const m = await import('./modules/menu-customizer.js');
       return m.initMenuCustomizer();
     });
+    const ensureApiPresetHub = () => ensureModule('apiPresetHub', async () => {
+      const m = await import('./modules/api-preset-hub.js');
+      return m.initApiPresetHub();
+    });
     const ensurePromptInspector = () => ensureModule('promptInspector', async () => {
       const m = await import('./modules/prompt-inspector.js');
-      return m.initPromptInspector();
+      const inst = m.initPromptInspector();
+      if (P.__lensOS && inst && typeof inst.openModal === 'function') P.__lensOS.openInspector = inst.openModal;
+      return inst;
     });
 
     modules.ensure = {
@@ -183,7 +191,7 @@ function bootLensOS() {
       importer: ensureSmartImporter,
       updates: ensureUpdateChecker,
       menus: ensureMenuCustomizer,
-      inspector: ensurePromptInspector,
+      apiHub: ensureApiPresetHub,
     };
 
     let workshopInst = null;
@@ -221,6 +229,10 @@ function bootLensOS() {
       registerShadowRoot,
       openWorkshop,
       closeWorkshop,
+      openInspector: async (state = {}) => {
+        const pi = await ensurePromptInspector();
+        if (pi && typeof pi.openModal === 'function') pi.openModal(state);
+      },
       updateChecker: null,
       modules,
     };

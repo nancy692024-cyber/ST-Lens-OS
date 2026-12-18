@@ -125,6 +125,15 @@ const WORKSHOP_CSS = `
   }
   .ws-sub { font-size: 11.5px; font-weight: 400; color: var(--dim); }
 
+  .ws-seg-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
   .ws-seg-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; border-radius: 999px; background: var(--elev); border: 1px solid var(--edge); }
   .ws-seg-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 999px; background: var(--elev); border: 1px solid var(--edge); }
   .ws-seg-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px; border-radius: 999px; background: var(--elev); border: 1px solid var(--edge); }
@@ -300,7 +309,7 @@ const WORKSHOP_CSS = `
 const PAGE_META = {
   home: { title: '✦ 透镜工坊 (Lens OS)', sub: '独立前端工具箱 · 100% 保留 ☰ 原版中控台' },
   guide: { title: '01 · 新手 & 平台迁移指南', sub: '网页端 1 对 1 对照 · 写卡/世界书教程 · 报错与 Termux · 词典' },
-  inspector: { title: '02 · 提示词透视 & AI 原始回复', sub: '关键词搜索、来源插件归属、原生思维链与全量 Token' },
+  apiHub: { title: '02 · API 连接与对话预设快切', sub: '快速切换连接配置、渠道/模型、对话预设与护航入口' },
   importer: { title: '03 · 智能导入 & 内置预设', sub: '文件指纹识别导入 + 自选安装某猫原味 / 喵-v10 预设' },
   menus: { title: '04 · 酒馆菜单自选', sub: '自由显示、隐藏或置顶 ≡ 与 🪄 菜单项' },
   theme: { title: '05 · 插件美化 & AI 开发文档', sub: '5 套内置皮肤、自定义 CSS 注入与 THEME_GUIDE.md' },
@@ -365,8 +374,8 @@ export function initWorkshop(modules) {
 
     const body = shadow.querySelector('#ws-body');
     if (currentPage === 'home') {
-      const turnCnt = modules.promptInspector ? modules.promptInspector.getHistory().length : 0;
-      const updSt = modules.updateChecker ? modules.updateChecker.getState() : { currentVersion: '2.6.3', hasUpdate: false, latestVersion: '' };
+      const updSt = modules.updateChecker ? modules.updateChecker.getState() : { currentVersion: '2.7.0', hasUpdate: false, latestVersion: '' };
+      const guardCnt = (P.__lensPresetFloatV1 && P.__lensPresetFloatV1.guard) ? P.__lensPresetFloatV1.guard.countActiveFeatures() : 0;
       body.innerHTML = `
         <div class="ws-grid">
           <button type="button" class="ws-tile wide" data-go="guide" style="background:linear-gradient(105deg,var(--acc-soft),var(--card));border-color:rgba(183,158,255,0.4);">
@@ -377,10 +386,10 @@ export function initWorkshop(modules) {
             <span style="font-size:18px;color:var(--acc-hi);">›</span>
           </button>
 
-          <button type="button" class="ws-tile" data-go="inspector">
-            <div class="ws-tile-ico">🔍</div>
-            <div class="ws-tile-name">02 · 提示词与原文透视</div>
-            <div class="ws-tile-desc">搜关键词、标预设/插件来源、看原生思维链与全量 Token（已捕获 ${turnCnt} 轮）</div>
+          <button type="button" class="ws-tile" data-go="apiHub">
+            <div class="ws-tile-ico">⚡</div>
+            <div class="ws-tile-name">02 · API 与对话预设</div>
+            <div class="ws-tile-desc">一键切连接配置、渠道/模型与对话预设（护航已开 ${guardCnt}/4）</div>
           </button>
 
           <button type="button" class="ws-tile" data-go="importer">
@@ -410,7 +419,7 @@ export function initWorkshop(modules) {
           </button>
         </div>
         <div class="ws-tip">
-          ✦ 提示：聊天页右上角 <b>☰ 三条横杠</b> 100% 维持原版中控台（总控 / 世界与正则 / 设置）；底部 <b>✦ 样式</b> 维持原版阅读排版美化面板，互不干扰。
+          ✦ 提示：每条 AI 回复最底部居中点击低透明度 <b>Token 数值</b> 即可在聊天内直接透视本轮提示词与 AI 原文；右侧透明猫爪支持 4 标签快切与传输护航。
         </div>
       `;
       body.querySelectorAll('[data-go]').forEach((b) => {
@@ -423,7 +432,7 @@ export function initWorkshop(modules) {
     } else {
       const pageToModKey = {
         menus: 'menuCustomizer',
-        inspector: 'promptInspector',
+        apiHub: 'apiPresetHub',
         theme: 'themeStudio',
         importer: 'smartImporter',
         guide: 'newbieGuide',
