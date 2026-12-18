@@ -277,6 +277,8 @@ export function initCoreLens() {
     let bgShadow = null;
     let apiHost = null;
     let apiShadow = null;
+    let historyHost = null;
+    let historyShadow = null;
 
     // 背景加载状态
     let activeBgCandidatesKey = '';
@@ -598,7 +600,8 @@ export function initCoreLens() {
 
       #mufy-studio-host-v42,
       #mufy-bg-host-v43,
-      #mufy-api-host-v42 {
+      #mufy-api-host-v42,
+      #mufy-history-host-v45 {
         position: fixed !important;
         left: var(--mufy-vp-left, 0px) !important;
         top: var(--mufy-vp-top, 0px) !important;
@@ -706,6 +709,416 @@ export function initCoreLens() {
         transition: opacity 0.14s ease;
       }
       .quick-bg-card.peeking { opacity: 0.32; }
+
+      /* ========== 右上角 💬 历史对话下拉菜单（仿参考图 3 项紧凑菜单） ========== */
+      .hist-menu-veil {
+        align-items: flex-start;
+        justify-content: flex-end;
+        padding: 0;
+      }
+      .hist-menu-card {
+        position: fixed;
+        z-index: 3;
+        pointer-events: auto;
+        min-width: 178px;
+        max-width: min(230px, 74vw);
+        padding: 6px;
+        border-radius: 14px;
+        background: rgba(24, 24, 33, 0.96);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        box-shadow: 0 14px 38px rgba(0, 0, 0, 0.74), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .hist-menu-item {
+        width: 100%;
+        height: 40px;
+        padding: 0 12px;
+        border: none;
+        border-radius: 10px;
+        background: transparent;
+        color: rgba(242, 243, 252, 0.94);
+        font-size: 13.5px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+        text-align: left;
+        white-space: nowrap;
+        touch-action: manipulation;
+        transition: background 0.14s ease, color 0.14s ease;
+      }
+      .hist-menu-item:hover,
+      .hist-menu-item:active {
+        background: rgba(168, 156, 255, 0.18);
+        color: #ffffff;
+      }
+      .hist-menu-item svg {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+        stroke: rgba(226, 228, 242, 0.84);
+        fill: none;
+        stroke-width: 1.85;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* ========== 保存并开启新对话 · 迷你确认弹窗 ========== */
+      .hist-save-veil {
+        align-items: center;
+        justify-content: center;
+        padding: 20px 16px;
+        background: rgba(0, 0, 0, 0.62);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+      }
+      .hist-save-box {
+        position: relative;
+        z-index: 3;
+        pointer-events: auto;
+        width: min(350px, 100%);
+        border-radius: 18px;
+        background: rgba(22, 22, 32, 0.98);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 20px 56px rgba(0, 0, 0, 0.8);
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .hist-save-title {
+        font-size: 15px;
+        font-weight: 700;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .hist-save-sub {
+        font-size: 12px;
+        color: rgba(188, 190, 210, 0.78);
+        line-height: 1.5;
+      }
+      .hist-inp {
+        width: 100%;
+        height: 38px;
+        padding: 0 12px;
+        border-radius: 11px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        color: #ffffff;
+        font-size: 13px;
+        outline: none;
+      }
+      .hist-inp:focus {
+        border-color: rgba(183, 158, 255, 0.65);
+        background: rgba(255, 255, 255, 0.09);
+      }
+      .hist-check-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 11px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.04);
+        color: rgba(220, 222, 238, 0.88);
+        font-size: 12px;
+        cursor: pointer;
+        user-select: none;
+      }
+      .hist-check-pill.on {
+        border-color: rgba(183, 158, 255, 0.45);
+        background: rgba(134, 104, 235, 0.18);
+        color: #ffffff;
+      }
+      .hist-btn-row {
+        display: flex;
+        gap: 8px;
+        margin-top: 2px;
+      }
+      .hist-btn {
+        height: 38px;
+        padding: 0 14px;
+        border-radius: 11px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.07);
+        color: #eef0fa;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        flex: 1;
+        touch-action: manipulation;
+      }
+      .hist-btn.primary {
+        border: none;
+        background: linear-gradient(135deg, #8e70fa, #6e50de);
+        color: #ffffff;
+        font-weight: 600;
+      }
+      .hist-btn:disabled { opacity: 0.55; cursor: wait; }
+
+      /* ========== 历史保存对话 · 卡片式视图（仿参考图 41950.jpg） ========== */
+      .hist-sheet-veil {
+        align-items: center;
+        justify-content: center;
+        padding: max(14px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
+        background: rgba(0, 0, 0, 0.72);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+      .hist-sheet {
+        position: relative;
+        z-index: 3;
+        pointer-events: auto;
+        width: min(424px, 100%);
+        height: min(690px, 86%);
+        max-height: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border-radius: 20px;
+        background: rgba(18, 18, 26, 0.98);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+      }
+      .hist-sheet-head {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 13px 14px 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .hist-sheet-title {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 15px;
+        font-weight: 700;
+        color: #ffffff;
+        min-width: 0;
+      }
+      .hist-cnt-pill {
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: rgba(134, 104, 235, 0.22);
+        border: 1px solid rgba(183, 158, 255, 0.36);
+        color: #dfd5ff;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .hist-head-acts {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-shrink: 0;
+      }
+      .hist-pill-btn {
+        height: 28px;
+        padding: 0 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        background: rgba(255, 255, 255, 0.07);
+        color: #eef0fa;
+        font-size: 11.5px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        touch-action: manipulation;
+      }
+      .hist-pill-btn.accent {
+        background: rgba(134, 104, 235, 0.25);
+        border-color: rgba(183, 158, 255, 0.44);
+        color: #f0eaff;
+      }
+      .hist-close-btn {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.07);
+        color: #ffffff;
+        font-size: 17px;
+        line-height: 1;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+        touch-action: manipulation;
+      }
+      .hist-search-bar {
+        flex: 0 0 auto;
+        padding: 9px 14px 6px;
+      }
+      .hist-list-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        padding: 6px 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+      }
+      .hist-chat-card {
+        position: relative;
+        border-radius: 16px;
+        background: rgba(33, 33, 44, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 13px 13px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background 0.15s ease;
+      }
+      .hist-chat-card:hover {
+        background: rgba(40, 40, 54, 0.96);
+        border-color: rgba(183, 158, 255, 0.34);
+      }
+      .hist-chat-card.is-current {
+        border-color: rgba(183, 158, 255, 0.56);
+        box-shadow: 0 0 0 1px rgba(183, 158, 255, 0.18);
+      }
+      .hist-card-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .hist-card-av {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        object-fit: cover;
+        flex-shrink: 0;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+      }
+      .hist-card-name-wrap {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .hist-card-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: #f6f6fc;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .hist-cur-badge {
+        flex-shrink: 0;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: rgba(134, 104, 235, 0.28);
+        border: 1px solid rgba(183, 158, 255, 0.45);
+        color: #e6dcff;
+        font-size: 10px;
+        font-weight: 600;
+      }
+      .hist-more-btn {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: none;
+        background: transparent;
+        color: rgba(210, 212, 230, 0.78);
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+        display: grid;
+        place-items: center;
+        touch-action: manipulation;
+      }
+      .hist-more-btn:hover,
+      .hist-more-btn.open {
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
+      }
+      .hist-card-menu {
+        position: absolute;
+        top: 46px;
+        right: 12px;
+        z-index: 12;
+        min-width: 132px;
+        padding: 5px;
+        border-radius: 12px;
+        background: rgba(20, 20, 30, 0.98);
+        border: 1px solid rgba(183, 158, 255, 0.34);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .hist-card-menu button {
+        width: 100%;
+        height: 32px;
+        padding: 0 10px;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: rgba(235, 237, 248, 0.92);
+        font-size: 12.5px;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .hist-card-menu button:hover { background: rgba(255, 255, 255, 0.09); }
+      .hist-card-menu button.danger { color: #fca5a5; }
+      .hist-card-menu button.danger:hover { background: rgba(239, 68, 68, 0.18); }
+
+      /* 内嵌消息预览圆角卡片（对齐参考图 41950.jpg 的大预览块层次，同时契合透镜暗幕视觉） */
+      .hist-preview-box {
+        border-radius: 13px;
+        padding: 11px 13px;
+        background: rgba(20, 20, 29, 0.84);
+        border: 1px solid rgba(183, 158, 255, 0.15);
+        color: rgba(234, 236, 246, 0.9);
+        font-size: 12.5px;
+        line-height: 1.62;
+        display: -webkit-box;
+        -webkit-line-clamp: 5;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        word-break: break-word;
+      }
+      .hist-card-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11.5px;
+        color: rgba(176, 178, 200, 0.72);
+        font-variant-numeric: tabular-nums;
+      }
+      .hist-rename-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 0;
+      }
+      .hist-empty {
+        padding: 36px 14px;
+        text-align: center;
+        color: rgba(184, 186, 206, 0.72);
+        font-size: 13px;
+        line-height: 1.65;
+      }
+
       .q-item {
         display: flex;
         flex-direction: column;
@@ -1358,9 +1771,7 @@ export function initCoreLens() {
     topStack.querySelector('#mufy-btn-history').addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      closeAllPopovers();
-      const optChat = D.getElementById('option_select_chat');
-      if (optChat) optChat.click();
+      toggleHistoryMenu();
     });
     topStack.querySelector('#mufy-btn-topbar').addEventListener('click', (e) => {
       e.preventDefault();
@@ -1488,7 +1899,7 @@ export function initCoreLens() {
       const h = (v && v.height) || P.innerHeight || D.documentElement.clientHeight || 700;
       const ox = (v && v.offsetLeft) || 0;
       const oy = (v && v.offsetTop) || 0;
-      [studioHost, bgHost, apiHost].forEach((host) => {
+      [studioHost, bgHost, apiHost, historyHost].forEach((host) => {
         if (!host) return;
         host.style.setProperty('--mufy-vp-w', `${w}px`);
         host.style.setProperty('--mufy-vp-h', `${h}px`);
@@ -2127,6 +2538,618 @@ export function initCoreLens() {
         console.error('[透镜] 快捷调节浮窗出错:', err);
         notify('打开快捷调节失败：' + (err && err.message ? err.message : String(err)), true);
       }
+    }
+
+
+    // ---------- 5B. 右上角第二个按钮（💬）：仿参考图 3 项下拉菜单 + 卡片式历史保存对话 ----------
+    function getSTHeaders() {
+      const ctx = getSTContext();
+      if (ctx && typeof ctx.getRequestHeaders === 'function') {
+        try { return ctx.getRequestHeaders(); } catch (_) {}
+      }
+      if (typeof P.getRequestHeaders === 'function') {
+        try { return P.getRequestHeaders(); } catch (_) {}
+      }
+      return { 'Content-Type': 'application/json' };
+    }
+
+    function stripJsonl(name) {
+      return String(name || '').trim().replace(/\.jsonl$/i, '');
+    }
+
+    function ensureJsonl(name) {
+      const bare = stripJsonl(name);
+      return bare ? `${bare}.jsonl` : '';
+    }
+
+    function cleanHistoryPreview(raw) {
+      let s = String(raw || '');
+      if (!s.trim()) return '（暂无消息内容）';
+      // 优先提取 <content>...</content> 中的正文
+      const contentMatch = s.match(/<content>([\s\S]*?)(?:<\/content>|$)/i);
+      if (contentMatch && contentMatch[1] && contentMatch[1].trim().length >= 8) {
+        s = contentMatch[1];
+      }
+      s = s
+        .replace(/<mm_cot>[\s\S]*?<\/mm_cot>/gi, ' ')
+        .replace(/<think>[\s\S]*?<\/think>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<details[\s\S]*?<\/details>/gi, ' ')
+        .replace(/<!--[\s\S]*?-->/g, ' ')
+        .replace(/\[状态栏开始\][\s\S]*?\[状态栏结束\]/g, ' ')
+        .replace(/\[行动选项开始\][\s\S]*?\[行动选项结束\]/g, ' ')
+        .replace(/\[附栏开始[\s\S]*?\[附栏结束\]/g, ' ')
+        .replace(/\[小剧场开始[\s\S]*?\[小剧场结束\]/g, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\*\*|__|~~|`/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!s) {
+        s = String(raw || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+      return s || '（暂无消息内容）';
+    }
+
+    function formatHistoryDate(raw) {
+      if (!raw) return '';
+      if (typeof raw === 'number' && Number.isFinite(raw)) {
+        const d = new Date(raw);
+        if (!Number.isNaN(d.getTime())) {
+          const pad = (n) => String(n).padStart(2, '0');
+          return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+      }
+      const str = String(raw).trim();
+      // 匹配中文日期：2026年12月18日 01:59
+      const zh = str.match(/(\d{4})年(\d{1,2})月(\d{1,2})日\s*(\d{1,2}:\d{2})?/);
+      if (zh) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${zh[1]}/${pad(zh[2])}/${pad(zh[3])}${zh[4] ? ' ' + zh[4] : ''}`;
+      }
+      // 匹配 ST 文件名时间戳：2026-12-17@15h30m38s
+      const stTs = str.match(/(\d{4})-(\d{2})-(\d{2})@(\d{2})h(\d{2})m/);
+      if (stTs) return `${stTs[1]}/${stTs[2]}/${stTs[3]} ${stTs[4]}:${stTs[5]}`;
+      const d = new Date(str);
+      if (!Number.isNaN(d.getTime())) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+      return str;
+    }
+
+    function getActiveChatContextMeta() {
+      const ctx = getSTContext();
+      if (!ctx) return null;
+      const isGroup = Boolean(ctx.groupId);
+      const chatId = stripJsonl(typeof ctx.getCurrentChatId === 'function' ? ctx.getCurrentChatId() : '');
+      if (isGroup) {
+        const grp = Array.isArray(ctx.groups) ? ctx.groups.find((g) => g && g.id === ctx.groupId) : null;
+        return {
+          isGroup: true,
+          groupId: ctx.groupId,
+          avatar: '',
+          name: (grp && grp.name) || currentWho.name || '群聊',
+          thumb: (grp && grp.avatar_url) || currentWho.thumbUrl || '',
+          currentChat: chatId || stripJsonl(grp && grp.chat_id),
+        };
+      }
+      const chars = Array.isArray(ctx.characters) ? ctx.characters : [];
+      let ch = (ctx.characterId != null && chars[ctx.characterId]) ? chars[ctx.characterId] : null;
+      if (!ch && ctx.name2) ch = chars.find((c) => c && c.name === ctx.name2) || null;
+      if (!ch) return null;
+      return {
+        isGroup: false,
+        groupId: '',
+        avatar: ch.avatar || '',
+        name: ch.name || currentWho.name || '当前角色',
+        thumb: ch.avatar ? `/thumbnail?type=avatar&file=${encodeURIComponent(ch.avatar)}` : (currentWho.thumbUrl || ''),
+        currentChat: chatId || stripJsonl(ch.chat),
+      };
+    }
+
+    async function startNewSTChat() {
+      const ctx = getSTContext();
+      try {
+        if (ctx && typeof ctx.saveChat === 'function') await ctx.saveChat();
+      } catch (_) {}
+      if (ctx && typeof ctx.doNewChat === 'function') {
+        try {
+          await ctx.doNewChat({ deleteCurrentChat: false });
+          notify('已开启新对话');
+          return;
+        } catch (_) {}
+      }
+      const btn = D.getElementById('option_start_new_chat');
+      if (btn) {
+        btn.click();
+        return;
+      }
+      if (ctx && typeof ctx.executeSlashCommandsWithOptions === 'function') {
+        ctx.executeSlashCommandsWithOptions('/newchat');
+      }
+    }
+
+    async function fetchSavedChatsList(meta) {
+      if (!meta) return [];
+      const headers = getSTHeaders();
+      let rawList = [];
+      try {
+        if (meta.isGroup) {
+          const resp = await P.fetch('/api/chats/search', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ query: '', group_id: meta.groupId }),
+          });
+          if (resp.ok) rawList = await resp.json();
+        } else {
+          const resp = await P.fetch('/api/characters/chats', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ avatar_url: meta.avatar, simple: false }),
+          });
+          if (resp.ok) rawList = await resp.json();
+        }
+      } catch (err) {
+        console.warn('[透镜] 读取历史对话失败:', err);
+      }
+      const arr = Array.isArray(rawList) ? rawList : (rawList && typeof rawList === 'object' ? Object.values(rawList) : []);
+      return arr
+        .filter((item) => item && typeof item === 'object' && item.file_name)
+        .map((item) => {
+          const bare = stripJsonl(item.file_name);
+          const rawDate = item.last_mes || item.last_mes_time || '';
+          const tsNum = typeof rawDate === 'number' ? rawDate : (Date.parse(String(rawDate).replace(/年|月/g, '/').replace(/日/, '')) || 0);
+          return {
+            fileName: item.file_name,
+            bareName: bare,
+            preview: cleanHistoryPreview(item.mes || ''),
+            dateText: formatHistoryDate(rawDate || bare),
+            tsNum,
+            fileSize: item.file_size || '',
+            chatItems: item.chat_items != null ? Number(item.chat_items) : null,
+            isCurrent: meta.currentChat && bare === meta.currentChat,
+          };
+        })
+        .sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || (b.tsNum - a.tsNum));
+    }
+
+    function openHistoryHost(mode) {
+      closeAllPopovers();
+      historyHost = D.createElement('div');
+      historyHost.id = 'mufy-history-host-v45';
+      historyHost.dataset.mode = mode;
+      D.body.appendChild(historyHost);
+      historyShadow = historyHost.attachShadow({ mode: 'open' });
+      fitViewport();
+      if (P.__lensOS && P.__lensOS.registerShadowRoot) P.__lensOS.registerShadowRoot(historyShadow);
+      const bHist = topStack.querySelector('#mufy-btn-history');
+      if (bHist) bHist.classList.add('active');
+    }
+
+    function toggleHistoryMenu() {
+      const wasMenu = Boolean(historyHost && historyHost.dataset.mode === 'menu');
+      closeAllPopovers();
+      if (wasMenu) return;
+
+      openHistoryHost('menu');
+      const btnEl = topStack.querySelector('#mufy-btn-history');
+      const rect = btnEl ? btnEl.getBoundingClientRect() : { bottom: 56, right: (P.innerWidth || 390) - 48 };
+      const topPos = Math.round(Math.max(48, rect.bottom + 8));
+      const rightPos = Math.round(Math.max(10, (P.innerWidth || 390) - rect.right - 2));
+
+      historyShadow.innerHTML = `
+        <style>${SHADOW_PANEL_CSS}</style>
+        <div class="veil hist-menu-veil">
+          <div class="backdrop-tap" data-close="1"></div>
+          <div class="hist-menu-card" role="menu" style="top:${topPos}px;right:${rightPos}px;">
+            <button type="button" class="hist-menu-item" id="hm-save-new">
+              <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+              <span>保存并开启新对话</span>
+            </button>
+            <button type="button" class="hist-menu-item" id="hm-new-chat">
+              <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><line x1="12" y1="8" x2="12" y2="14"></line><line x1="9" y1="11" x2="15" y2="11"></line></svg>
+              <span>开启新对话</span>
+            </button>
+            <button type="button" class="hist-menu-item" id="hm-open-history">
+              <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><polyline points="12 7 12 12 15.5 14"></polyline></svg>
+              <span>历史保存对话</span>
+            </button>
+          </div>
+        </div>
+      `;
+
+      historyShadow.querySelector('[data-close]').addEventListener('click', closeAllPopovers);
+      historyShadow.querySelector('#hm-save-new').addEventListener('click', () => openSaveAndNewDialog());
+      historyShadow.querySelector('#hm-new-chat').addEventListener('click', () => {
+        closeAllPopovers();
+        startNewSTChat();
+      });
+      historyShadow.querySelector('#hm-open-history').addEventListener('click', () => openSavedChatsModal());
+    }
+
+    function openSaveAndNewDialog() {
+      const meta = getActiveChatContextMeta();
+      if (!meta) {
+        closeAllPopovers();
+        startNewSTChat();
+        return;
+      }
+      openHistoryHost('save');
+      let alsoFav = false;
+      let busy = false;
+
+      const paint = () => {
+        if (!historyShadow) return;
+        historyShadow.innerHTML = `
+          <style>${SHADOW_PANEL_CSS}</style>
+          <div class="veil hist-save-veil">
+            <div class="backdrop-tap" data-close="1"></div>
+            <div class="hist-save-box" role="dialog" aria-label="保存并开启新对话">
+              <div class="hist-save-title">
+                <span>保存并开启新对话</span>
+                <button type="button" class="hist-close-btn" id="hs-close" aria-label="关闭">×</button>
+              </div>
+              <div class="hist-save-sub">
+                可给当前与 <b>${escHtml(meta.name)}</b> 的这段剧情起个名字方便日后查找（留空则保留原存档名）。
+              </div>
+              <input class="hist-inp" id="hs-name" type="text" placeholder="如：雨夜摊牌线 / 留空保持「${escHtml(meta.currentChat || '默认存档')}」">
+              <div class="hist-check-pill ${alsoFav ? 'on' : ''}" id="hs-fav-toggle">
+                <span>${alsoFav ? '★' : '☆'}</span>
+                <span>同时收藏到首页「收藏对话」</span>
+              </div>
+              <div class="hist-btn-row">
+                <button type="button" class="hist-btn" id="hs-cancel">取消</button>
+                <button type="button" class="hist-btn primary" id="hs-confirm" ${busy ? 'disabled' : ''}>${busy ? '保存中…' : '保存并开新对话'}</button>
+              </div>
+            </div>
+          </div>
+        `;
+        historyShadow.querySelector('[data-close]').addEventListener('click', closeAllPopovers);
+        historyShadow.querySelector('#hs-close').addEventListener('click', closeAllPopovers);
+        historyShadow.querySelector('#hs-cancel').addEventListener('click', closeAllPopovers);
+        const inp = historyShadow.querySelector('#hs-name');
+        historyShadow.querySelector('#hs-fav-toggle').addEventListener('click', () => {
+          const curVal = inp ? inp.value : '';
+          alsoFav = !alsoFav;
+          paint();
+          const nxt = historyShadow.querySelector('#hs-name');
+          if (nxt) nxt.value = curVal;
+        });
+        historyShadow.querySelector('#hs-confirm').addEventListener('click', async () => {
+          if (busy) return;
+          const customName = inp ? inp.value.trim().replace(/[\\/:*?"<>|]/g, '_') : '';
+          busy = true;
+          paint();
+          try {
+            const ctx = getSTContext();
+            if (ctx && typeof ctx.saveChat === 'function') await ctx.saveChat();
+
+            if (customName && meta.currentChat && customName !== meta.currentChat) {
+              const resp = await P.fetch('/api/chats/rename', {
+                method: 'POST',
+                headers: getSTHeaders(),
+                body: JSON.stringify({
+                  is_group: meta.isGroup,
+                  avatar_url: meta.avatar,
+                  original_file: ensureJsonl(meta.currentChat),
+                  renamed_file: ensureJsonl(customName),
+                }),
+              });
+              if (!resp.ok) {
+                notify('重命名未成功，已按原名保存当前对话', true);
+              }
+            }
+
+            if (alsoFav && P.__lensOS && P.__lensOS.modules && P.__lensOS.modules.homeHub && typeof P.__lensOS.modules.homeHub.bookmarkCurrentChat === 'function') {
+              try { P.__lensOS.modules.homeHub.bookmarkCurrentChat(); } catch (_) {}
+            }
+
+            closeAllPopovers();
+            await startNewSTChat();
+          } catch (err) {
+            busy = false;
+            notify('保存并开启新对话失败：' + (err && err.message ? err.message : String(err)), true);
+            paint();
+          }
+        });
+      };
+      paint();
+    }
+
+    async function openSavedChatsModal() {
+      const meta = getActiveChatContextMeta();
+      if (!meta) {
+        closeAllPopovers();
+        const optChat = D.getElementById('option_select_chat');
+        if (optChat) optChat.click();
+        return;
+      }
+
+      openHistoryHost('list');
+      let chats = [];
+      let loading = true;
+      let searchKw = '';
+      let openMenuFile = '';
+      let renamingFile = '';
+      let renameDraft = '';
+
+      const reloadList = async () => {
+        loading = true;
+        paint();
+        chats = await fetchSavedChatsList(meta);
+        loading = false;
+        paint();
+      };
+
+      const paint = () => {
+        if (!historyShadow) return;
+        const kw = searchKw.trim().toLowerCase();
+        const filtered = kw
+          ? chats.filter((c) => (c.bareName + ' ' + c.preview + ' ' + c.dateText).toLowerCase().includes(kw))
+          : chats;
+
+        historyShadow.innerHTML = `
+          <style>${SHADOW_PANEL_CSS}</style>
+          <div class="veil hist-sheet-veil">
+            <div class="backdrop-tap" data-close="1"></div>
+            <section class="hist-sheet" role="dialog" aria-label="历史保存对话">
+              <div class="hist-sheet-head">
+                <div class="hist-sheet-title">
+                  <span>历史保存对话</span>
+                  <span class="hist-cnt-pill">${chats.length}</span>
+                </div>
+                <div class="hist-head-acts">
+                  <button type="button" class="hist-pill-btn accent" id="hl-new">+ 新对话</button>
+                  <button type="button" class="hist-pill-btn" id="hl-import">导入</button>
+                  <button type="button" class="hist-pill-btn" id="hl-native" title="打开酒馆原生聊天记录弹窗（含备份）">原生</button>
+                  <button type="button" class="hist-close-btn" id="hl-close" aria-label="关闭">×</button>
+                </div>
+              </div>
+              <div class="hist-search-bar">
+                <input class="hist-inp" id="hl-search" type="text" placeholder="搜索对话名或聊天内容…" value="${escHtml(searchKw)}">
+              </div>
+              <div class="hist-list-scroll">
+                ${loading
+                  ? '<div class="hist-empty">正在读取历史保存对话…</div>'
+                  : (filtered.length
+                    ? filtered.map((c) => {
+                      const isRenaming = renamingFile === c.fileName;
+                      const isMenuOpen = openMenuFile === c.fileName;
+                      const metaParts = [];
+                      if (c.chatItems != null) metaParts.push(`${c.chatItems} 条消息`);
+                      if (c.fileSize) metaParts.push(c.fileSize);
+                      return `
+                        <article class="hist-chat-card ${c.isCurrent ? 'is-current' : ''}" data-open-file="${escHtml(c.bareName)}">
+                          <div class="hist-card-top">
+                            <img class="hist-card-av" src="${escHtml(meta.thumb)}" alt="" loading="lazy">
+                            ${isRenaming ? `
+                              <div class="hist-rename-row" style="flex:1;min-width:0;">
+                                <input class="hist-inp" id="hl-ren-inp" style="height:30px;font-size:12.5px;" value="${escHtml(renameDraft)}">
+                                <button type="button" class="hist-pill-btn accent" data-ren-ok="${escHtml(c.fileName)}">保存</button>
+                                <button type="button" class="hist-pill-btn" data-ren-cancel="1">取消</button>
+                              </div>
+                            ` : `
+                              <div class="hist-card-name-wrap">
+                                <div class="hist-card-name">${escHtml(c.bareName)}</div>
+                                ${c.isCurrent ? '<span class="hist-cur-badge">当前</span>' : ''}
+                              </div>
+                              <button type="button" class="hist-more-btn ${isMenuOpen ? 'open' : ''}" data-more-file="${escHtml(c.fileName)}" aria-label="更多操作">⋮</button>
+                            `}
+                          </div>
+                          ${isMenuOpen ? `
+                            <div class="hist-card-menu" data-card-menu="1">
+                              <button type="button" data-act="rename" data-file="${escHtml(c.fileName)}" data-bare="${escHtml(c.bareName)}">✏️ 重命名对话</button>
+                              <button type="button" data-act="export" data-file="${escHtml(c.fileName)}" data-bare="${escHtml(c.bareName)}">⬇ 导出存档</button>
+                              <button type="button" class="danger" data-act="delete" data-file="${escHtml(c.fileName)}" data-bare="${escHtml(c.bareName)}">🗑️ 删除对话</button>
+                            </div>
+                          ` : ''}
+                          <div class="hist-preview-box">${escHtml(c.preview)}</div>
+                          <div class="hist-card-foot">
+                            <span>${escHtml(metaParts.join(' · ') || '点击切换此存档')}</span>
+                            <span>${escHtml(c.dateText)}</span>
+                          </div>
+                        </article>
+                      `;
+                    }).join('')
+                    : '<div class="hist-empty">没有找到符合条件的历史对话<br><span style="font-size:11.5px;opacity:0.75;">可点击右上角「+ 新对话」或「导入」</span></div>')}
+              </div>
+            </section>
+          </div>
+        `;
+
+        historyShadow.querySelector('[data-close]').addEventListener('click', closeAllPopovers);
+        historyShadow.querySelector('#hl-close').addEventListener('click', closeAllPopovers);
+        historyShadow.querySelector('#hl-new').addEventListener('click', () => {
+          closeAllPopovers();
+          startNewSTChat();
+        });
+        historyShadow.querySelector('#hl-import').addEventListener('click', () => {
+          const fileInp = D.getElementById('chat_import_file');
+          if (fileInp) {
+            closeAllPopovers();
+            fileInp.click();
+            return;
+          }
+          closeAllPopovers();
+          const optChat = D.getElementById('option_select_chat');
+          if (optChat) optChat.click();
+        });
+        historyShadow.querySelector('#hl-native').addEventListener('click', () => {
+          closeAllPopovers();
+          const optChat = D.getElementById('option_select_chat');
+          if (optChat) optChat.click();
+        });
+
+        const sInp = historyShadow.querySelector('#hl-search');
+        if (sInp) {
+          sInp.addEventListener('input', () => {
+            searchKw = sInp.value;
+            const pos = sInp.selectionStart;
+            paint();
+            const nxt = historyShadow.querySelector('#hl-search');
+            if (nxt) { nxt.focus(); try { nxt.setSelectionRange(pos, pos); } catch (_) {} }
+          });
+        }
+
+        // 点击卡片外部区域收起 card ⋮ 菜单
+        historyShadow.querySelector('.hist-sheet').addEventListener('click', (e) => {
+          if (!openMenuFile) return;
+          if (e.target && e.target.closest && (e.target.closest('[data-card-menu]') || e.target.closest('[data-more-file]'))) return;
+          openMenuFile = '';
+          paint();
+        });
+
+        // ⋮ 按钮
+        historyShadow.querySelectorAll('[data-more-file]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const fn = b.getAttribute('data-more-file');
+            openMenuFile = openMenuFile === fn ? '' : fn;
+            renamingFile = '';
+            paint();
+          });
+        });
+
+        // 重命名输入与确认
+        const renInp = historyShadow.querySelector('#hl-ren-inp');
+        if (renInp) {
+          renInp.focus();
+          renInp.addEventListener('click', (e) => e.stopPropagation());
+          renInp.addEventListener('input', () => { renameDraft = renInp.value; });
+        }
+        const renCancel = historyShadow.querySelector('[data-ren-cancel]');
+        if (renCancel) {
+          renCancel.addEventListener('click', (e) => {
+            e.stopPropagation();
+            renamingFile = '';
+            paint();
+          });
+        }
+        const renOk = historyShadow.querySelector('[data-ren-ok]');
+        if (renOk) {
+          renOk.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const origFile = renOk.getAttribute('data-ren-ok');
+            const cleanNew = renameDraft.trim().replace(/[\\/:*?"<>|]/g, '_');
+            if (!cleanNew || cleanNew === stripJsonl(origFile)) {
+              renamingFile = '';
+              paint();
+              return;
+            }
+            try {
+              const resp = await P.fetch('/api/chats/rename', {
+                method: 'POST',
+                headers: getSTHeaders(),
+                body: JSON.stringify({
+                  is_group: meta.isGroup,
+                  avatar_url: meta.avatar,
+                  original_file: ensureJsonl(origFile),
+                  renamed_file: ensureJsonl(cleanNew),
+                }),
+              });
+              if (!resp.ok) throw new Error('HTTP ' + resp.status);
+              if (meta.currentChat === stripJsonl(origFile)) meta.currentChat = cleanNew;
+              notify(`已重命名为「${cleanNew}」`);
+              renamingFile = '';
+              await reloadList();
+            } catch (err) {
+              notify('重命名失败：' + (err && err.message ? err.message : String(err)), true);
+            }
+          });
+        }
+
+        // ⋮ 子菜单动作：重命名 / 导出 / 删除
+        historyShadow.querySelectorAll('[data-act]').forEach((b) => {
+          b.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const act = b.getAttribute('data-act');
+            const fileName = b.getAttribute('data-file');
+            const bare = b.getAttribute('data-bare');
+            openMenuFile = '';
+
+            if (act === 'rename') {
+              renamingFile = fileName;
+              renameDraft = bare;
+              paint();
+              return;
+            }
+            if (act === 'export') {
+              try {
+                const url = meta.isGroup ? '/api/chats/group/get' : '/api/chats/get';
+                const body = meta.isGroup
+                  ? { id: bare }
+                  : { ch_name: meta.name, file_name: bare, avatar_url: meta.avatar };
+                const resp = await P.fetch(url, { method: 'POST', headers: getSTHeaders(), body: JSON.stringify(body) });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const data = await resp.json();
+                const lines = Array.isArray(data) ? data.map((row) => JSON.stringify(row)).join('\n') : JSON.stringify(data, null, 2);
+                const blob = new Blob([lines], { type: 'application/x-ndjson;charset=utf-8' });
+                const dlUrl = URL.createObjectURL(blob);
+                const a = D.createElement('a');
+                a.href = dlUrl;
+                a.download = ensureJsonl(bare);
+                D.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+                notify(`已导出 ${ensureJsonl(bare)}`);
+              } catch (err) {
+                notify('导出失败：' + (err && err.message ? err.message : String(err)), true);
+              }
+              paint();
+              return;
+            }
+            if (act === 'delete') {
+              if (!P.confirm(`确定要永久删除对话「${bare}」吗？此操作无法撤销。`)) {
+                paint();
+                return;
+              }
+              try {
+                const url = meta.isGroup ? '/api/chats/group/delete' : '/api/chats/delete';
+                const body = meta.isGroup
+                  ? { id: bare }
+                  : { chatfile: ensureJsonl(bare), avatar_url: meta.avatar };
+                const resp = await P.fetch(url, { method: 'POST', headers: getSTHeaders(), body: JSON.stringify(body) });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                chats = chats.filter((x) => x.fileName !== fileName);
+                notify(`已删除对话「${bare}」`);
+                paint();
+              } catch (err) {
+                notify('删除失败：' + (err && err.message ? err.message : String(err)), true);
+              }
+            }
+          });
+        });
+
+        // 点击卡片直接切换至该历史对话
+        historyShadow.querySelectorAll('[data-open-file]').forEach((cardEl) => {
+          cardEl.addEventListener('click', async (e) => {
+            if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('input') || e.target.closest('[data-card-menu]'))) return;
+            if (renamingFile) return;
+            const bare = cardEl.getAttribute('data-open-file');
+            if (!bare) return;
+            const ctx = getSTContext();
+            closeAllPopovers();
+            try {
+              if (meta.isGroup && ctx && typeof ctx.openGroupChat === 'function') {
+                await ctx.openGroupChat(meta.groupId, bare);
+              } else if (ctx && typeof ctx.openCharacterChat === 'function') {
+                await ctx.openCharacterChat(bare);
+              } else {
+                const optChat = D.getElementById('option_select_chat');
+                if (optChat) optChat.click();
+              }
+            } catch (err) {
+              notify('切换对话失败：' + (err && err.message ? err.message : String(err)), true);
+            }
+          });
+        });
+      };
+
+      await reloadList();
     }
 
     // ---------- 6. 模型 / 预设弹窗 ----------
@@ -3224,10 +4247,13 @@ export function initCoreLens() {
       if (studioHost) { studioHost.remove(); studioHost = null; studioShadow = null; }
       if (bgHost) { bgHost.remove(); bgHost = null; bgShadow = null; }
       if (apiHost) { apiHost.remove(); apiHost = null; apiShadow = null; }
+      if (historyHost) { historyHost.remove(); historyHost = null; historyShadow = null; }
       const bVis = topStack.querySelector('#mufy-btn-visual');
+      const bHist = topStack.querySelector('#mufy-btn-history');
       const bApi = D.getElementById('mufy-api-pill');
       const bPill = D.getElementById('mufy-studio-pill');
       if (bVis) bVis.classList.remove('active');
+      if (bHist) bHist.classList.remove('active');
       if (bApi) bApi.classList.remove('active');
       if (bPill) bPill.classList.remove('active');
     }

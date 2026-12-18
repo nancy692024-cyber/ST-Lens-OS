@@ -1,4 +1,4 @@
-/* Lens OS Module: 07 版本更新检测、首页推送横幅与一键更新中心 */
+/* Lens OS Module: 07 版本与文件级更新检测、首页实时推送横幅与一键更新中心 */
 import {
   getHostWindow,
   getRequestHeaders,
@@ -6,21 +6,41 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.5.2';
+export const CURRENT_VERSION = '2.5.4';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
 
-const STORAGE_KEY = 'lens_os_update_prefs_v2';
-const CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 小时自动检测冷却
+const STORAGE_KEY = 'lens_os_update_prefs_v3';
+const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却，仓库有任意文件提交都能快速提示
 
 export const CHANGELOG = [
   {
+    version: '2.5.4',
+    date: '2026-12-18',
+    title: '重构顶部历史对话按钮 · 3 项快捷菜单 & 卡片式历史存档页',
+    items: [
+      '点击聊天页右上角 💬 按钮，由原来的原生弹窗升级为精致 3 项暗幕下拉菜单：「保存并开启新对话」、「开启新对话」、「历史保存对话」。',
+      '「保存并开启新对话」支持自定义存档命名与一键收藏到首页后自动开启新对话。',
+      '全新卡片式「历史保存对话」视图：头像 + 标题 + 智能去标签正文预览块 + 消息数与时间，支持搜索、一键切换、⋮ 重命名/导出/删除，并保留「导入」与「原生」入口。',
+    ],
+  },
+  {
+    version: '2.5.3',
+    date: '2026-12-18',
+    title: '修复角色详情关闭按钮 · 全文件级实时更新检测提醒',
+    items: [
+      '修复角色卡详情弹窗右上角「×」关闭按钮被封面渐变遮罩挡住导致点击无反应的问题。',
+      '升级更新检测引擎为「文件级实时追踪」：除了对比版本号，还同时比对本地 Git Commit 与 GitHub 仓库最新提交，只要仓库有任意文件更新（即使未改版本号）也会立即弹出首页横幅、红点与提示通知。',
+      '自动检测冷却由 6 小时缩短为 3 分钟，并支持切回页面时静默检查，点击一键更新即可原地拉取最新文件。',
+    ],
+  },
+  {
     version: '2.5.2',
     date: '2026-12-18',
-    title: '修复首页排序按钮闪退 · 自绘暗幕排序菜单 · 消除后台无效重绘',
+    title: '自绘暗幕排序菜单 · 收窄首页边距 · 消除后台无效重绘',
     items: [
-      '将首页角色卡「最新添加」排序下拉框从原生 select 重构为自绘暗幕毛玻璃菜单，彻底解决手机端点击闪一下就消失的问题。',
+      '将首页角色卡「最新添加」排序下拉框重构为自绘暗幕毛玻璃菜单，彻底解决手机端点击闪退问题。',
       '优化首页 MutationObserver 与更新横幅缓存机制：展开布局/排序面板或输入搜索时不再被后台定时检测打断重绘。',
       '收窄首页左右留白边距，去除 #chat 与欢迎面板双重叠加内边距，卡片画面更舒展贴边。',
     ],
@@ -32,8 +52,7 @@ export const CHANGELOG = [
     items: [
       '固定官方更新源为 ST-Lens-OS，移除面向开发者的仓库配置表单，更新界面更清爽。',
       '升级「⚡ 一键更新」：自动识别插件实际安装目录与作用域，直接调用酒馆更新接口原地完成拉取，绝不跳转扩展页，完成后支持一键刷新生效。',
-      '首页更新横幅新增直接「一键更新」快捷按钮，点一下即可直接升级。',
-      '彻底重构扩展设置抽屉中的 Lens OS 快捷面板，修复窄屏按钮竖排挤压变形问题，改为精致 2 列暗幕网格卡片。',
+      '彻底重构扩展设置抽屉中的 Lens OS 快捷面板，改为精致 2 列暗幕网格卡片。',
     ],
   },
   {
@@ -43,28 +62,7 @@ export const CHANGELOG = [
     items: [
       '左下角 ≡ 对话选项与 🪄 扩展魔棒弹出菜单全面紧凑化，单屏容纳更多常用项。',
       '内置「某猫预设（原味直导版）」与「喵-v10（自改进阶版）」两套可选预设，支持一键自选安装并应用。',
-      '全面重写「01 · 新手 & 平台迁移指南」：补充 $指令/元指令用法、API 接入、三层结构写卡/搬卡教程、世界书蓝绿灯详解、人设面具与完整对应名词表。',
-      '新增「🩺 报错后台」专页：涵盖 9 大高频报错速查，以及手机端 Termux 后台日志查看、重启与防杀后台实操教程。',
-    ],
-  },
-  {
-    version: '2.4.1',
-    date: '2026-12-18',
-    title: '纯净首页 · 角色卡自由行列布局 · 迁移对照 · 更新推送',
-    items: [
-      '首页彻底隐藏底部输入框与欢迎助手提示文字/附挂插件栏，主界面干干净净。',
-      '首页「角色卡」页新增「⊞ 布局」面板：支持自定义每行列数（自动 / 1~5 列）、每页行数分页（不限 / 2~8 行）、卡片比例、间距以及 @作者 / 简介精简开关。',
-      '修复「✦ 透镜工坊」全部功能标号，统一按 01 ~ 07 严格顺序排列。',
-      '新增「07 · 版本更新与推送中心」，自动检测新版本并在首页展示更新提醒。',
-    ],
-  },
-  {
-    version: '2.3.0',
-    date: '2026-12-18',
-    title: 'Lens OS 完整扩展插件整合版',
-    items: [
-      '整合沉浸暗幕主题、原版 ☰ 中控台、楼层折叠胶囊、首页角色卡中心。',
-      '内置提示词来源透视、AI 原始回复与原生思维链、便捷智能导入、克克卡库联动、插件美化与 AI 文档。',
+      '全面重写「01 · 新手 & 平台迁移指南」，新增「🩺 报错后台」专页（9 大报错速查 + Termux 后台日志与防杀后台实操）。',
     ],
   },
 ];
@@ -88,6 +86,17 @@ function compareSemver(a, b) {
   return 0;
 }
 
+function sameSha(a, b) {
+  const sa = String(a || '').trim().toLowerCase();
+  const sb = String(b || '').trim().toLowerCase();
+  if (!sa || !sb) return false;
+  return sa.startsWith(sb) || sb.startsWith(sa);
+}
+
+function shortSha(sha) {
+  return String(sha || '').trim().slice(0, 7);
+}
+
 function detectInstalledFolderName() {
   try {
     const pathname = decodeURIComponent(new URL(import.meta.url).pathname || '');
@@ -104,12 +113,21 @@ export function initUpdateChecker() {
   const DEFAULT_PREFS = {
     autoCheck: true,
     showHomeBanner: true,
-    dismissedVersion: '',
+    dismissedUpdateKey: '',
+    notifiedUpdateKey: '',
     lastSeenVersion: '',
     lastCheckedAt: 0,
     latestVersion: '',
     latestSummary: '',
     latestUrl: OFFICIAL_REPO_URL,
+    localCommitSha: '',
+    baselineCommitSha: '',
+    remoteCommitSha: '',
+    remoteCommitMsg: '',
+    remoteCommitDate: '',
+    remoteCommitUrl: OFFICIAL_REPO_URL,
+    stGitBehind: false,
+    isGitInstall: false,
   };
 
   function loadPrefs() {
@@ -137,35 +155,73 @@ export function initUpdateChecker() {
   function emitChange() {
     listeners.forEach((fn) => { try { fn(getState()); } catch (_) {} });
     syncHomeBanner();
+    syncExtDrawerBadge();
   }
 
   if (prefs.lastSeenVersion && compareSemver(CURRENT_VERSION, prefs.lastSeenVersion) > 0) {
     justUpgraded = true;
-  }
-  if (!prefs.lastSeenVersion) {
+    prefs.lastSeenVersion = CURRENT_VERSION;
+    savePrefs();
+  } else if (!prefs.lastSeenVersion) {
     prefs.lastSeenVersion = CURRENT_VERSION;
     savePrefs();
   }
 
-  function hasNewVersion() {
+  function hasVersionUpdate() {
     return Boolean(prefs.latestVersion && compareSemver(prefs.latestVersion, CURRENT_VERSION) > 0);
   }
 
+  function hasFileUpdate() {
+    if (prefs.stGitBehind) return true;
+    if (prefs.remoteCommitSha) {
+      if (prefs.localCommitSha) {
+        return !sameSha(prefs.localCommitSha, prefs.remoteCommitSha);
+      }
+      if (prefs.baselineCommitSha) {
+        return !sameSha(prefs.baselineCommitSha, prefs.remoteCommitSha);
+      }
+    }
+    return false;
+  }
+
+  function hasAnyUpdate() {
+    return hasVersionUpdate() || hasFileUpdate();
+  }
+
+  function getUpdateKey() {
+    const ver = prefs.latestVersion || CURRENT_VERSION;
+    const sha = shortSha(prefs.remoteCommitSha) || (prefs.stGitBehind ? 'git-behind' : 'none');
+    return `${ver}@${sha}`;
+  }
+
   function shouldShowBadge() {
-    return hasNewVersion() && !updateReadyReload && prefs.dismissedVersion !== prefs.latestVersion;
+    if (updateReadyReload) return false;
+    return hasAnyUpdate() && prefs.dismissedUpdateKey !== getUpdateKey();
   }
 
   function getState() {
+    const verUpd = hasVersionUpdate();
+    const fileUpd = hasFileUpdate();
     return {
       currentVersion: CURRENT_VERSION,
       latestVersion: prefs.latestVersion,
       latestSummary: prefs.latestSummary,
       latestUrl: prefs.latestUrl || OFFICIAL_REPO_URL,
       repoUrl: OFFICIAL_REPO_URL,
+      localCommitSha: prefs.localCommitSha,
+      remoteCommitSha: prefs.remoteCommitSha,
+      remoteCommitShort: shortSha(prefs.remoteCommitSha),
+      remoteCommitMsg: prefs.remoteCommitMsg,
+      remoteCommitDate: prefs.remoteCommitDate,
+      remoteCommitUrl: prefs.remoteCommitUrl || OFFICIAL_REPO_URL,
+      isGitInstall: prefs.isGitInstall,
       autoCheck: prefs.autoCheck,
       showHomeBanner: prefs.showHomeBanner,
       lastCheckedAt: prefs.lastCheckedAt,
-      hasUpdate: hasNewVersion(),
+      hasVersionUpdate: verUpd,
+      hasFileUpdate: fileUpd,
+      hasUpdate: verUpd || fileUpd,
+      updateKey: getUpdateKey(),
       showBadge: shouldShowBadge(),
       justUpgraded,
       checking,
@@ -174,66 +230,6 @@ export function initUpdateChecker() {
       updateNotice,
       lastError,
     };
-  }
-
-  async function checkForUpdates(manual = false) {
-    if (checking) return getState();
-    checking = true;
-    lastError = '';
-    emitChange();
-
-    let foundManifest = null;
-    let usedBranch = 'main';
-
-    try {
-      for (const branch of ['main', 'master']) {
-        const rawUrl = `https://raw.githubusercontent.com/${OFFICIAL_REPO_OWNER}/${OFFICIAL_REPO_NAME}/${branch}/manifest.json?t=${Date.now()}`;
-        const resp = await P.fetch(rawUrl, { cache: 'no-store' });
-        if (resp.ok) {
-          foundManifest = await resp.json();
-          usedBranch = branch;
-          break;
-        }
-      }
-
-      if (!foundManifest) {
-        const apiResp = await P.fetch(`https://api.github.com/repos/${OFFICIAL_REPO_OWNER}/${OFFICIAL_REPO_NAME}/releases/latest`);
-        if (apiResp.ok) {
-          const rel = await apiResp.json();
-          foundManifest = {
-            version: String(rel.tag_name || '').replace(/^v/i, ''),
-            releaseNotes: rel.body || rel.name || '',
-            htmlUrl: rel.html_url || OFFICIAL_REPO_URL,
-          };
-        }
-      }
-
-      if (!foundManifest || !foundManifest.version) {
-        throw new Error('暂时无法连上 GitHub 读取最新版本信息，请检查网络或代理后重试');
-      }
-
-      prefs.latestVersion = String(foundManifest.version).trim();
-      prefs.latestSummary = foundManifest.releaseNotes || `远端 ${usedBranch} 分支已发布 v${prefs.latestVersion}`;
-      prefs.latestUrl = foundManifest.htmlUrl || OFFICIAL_REPO_URL;
-      prefs.lastCheckedAt = Date.now();
-      savePrefs();
-
-      if (hasNewVersion()) {
-        if (manual || prefs.dismissedVersion !== prefs.latestVersion) {
-          notify(`发现透镜新版本 v${prefs.latestVersion}，可直接在首页横幅或工坊 07 一键更新`, 'success', '透镜更新');
-        }
-      } else if (manual) {
-        notify(`当前已是最新版本 v${CURRENT_VERSION}`, 'info', '透镜更新');
-      }
-    } catch (err) {
-      lastError = err && err.message ? err.message : String(err);
-      if (manual) notify('检查更新失败：' + lastError, 'error', '透镜更新');
-    } finally {
-      checking = false;
-      emitChange();
-    }
-
-    return getState();
   }
 
   async function resolveExtensionTargets() {
@@ -294,6 +290,137 @@ export function initUpdateChecker() {
     return candidates;
   }
 
+  async function fetchLocalGitStatus(candidates) {
+    const headers = getRequestHeaders();
+    for (const payload of candidates) {
+      try {
+        const resp = await P.fetch('/api/extensions/version', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+        });
+        if (resp.ok) {
+          const data = await resp.json().catch(() => null);
+          if (data && (data.currentCommitHash || typeof data.isUpToDate === 'boolean')) {
+            return {
+              ok: true,
+              commitHash: String(data.currentCommitHash || '').trim(),
+              isUpToDate: typeof data.isUpToDate === 'boolean' ? data.isUpToDate : null,
+              branch: String(data.currentBranchName || '').trim(),
+            };
+          }
+        }
+      } catch (_) {}
+    }
+    return { ok: false, commitHash: '', isUpToDate: null, branch: '' };
+  }
+
+  async function checkForUpdates(manual = false) {
+    if (checking) return getState();
+    checking = true;
+    lastError = '';
+    emitChange();
+
+    try {
+      const candidates = await resolveExtensionTargets();
+      const [localGit, remoteRes] = await Promise.all([
+        fetchLocalGitStatus(candidates),
+        (async () => {
+          let manifestData = null;
+          let usedBranch = 'main';
+          let commitData = null;
+
+          // 1. 拉取远端最新 commit（只要仓库有任何文件提交，SHA 立刻变化）
+          try {
+            const cResp = await P.fetch(
+              `https://api.github.com/repos/${OFFICIAL_REPO_OWNER}/${OFFICIAL_REPO_NAME}/commits?per_page=1&_t=${Date.now()}`,
+              { cache: 'no-store' }
+            );
+            if (cResp.ok) {
+              const arr = await cResp.json();
+              if (Array.isArray(arr) && arr[0] && arr[0].sha) {
+                commitData = arr[0];
+              }
+            }
+          } catch (_) {}
+
+          // 2. 拉取远端 manifest.json（检测版本号变化）
+          for (const branch of ['main', 'master']) {
+            try {
+              const rawUrl = `https://raw.githubusercontent.com/${OFFICIAL_REPO_OWNER}/${OFFICIAL_REPO_NAME}/${branch}/manifest.json?t=${Date.now()}`;
+              const resp = await P.fetch(rawUrl, { cache: 'no-store' });
+              if (resp.ok) {
+                manifestData = await resp.json();
+                usedBranch = branch;
+                break;
+              }
+            } catch (_) {}
+          }
+
+          return { manifestData, usedBranch, commitData };
+        })(),
+      ]);
+
+      const { manifestData, usedBranch, commitData } = remoteRes;
+
+      if (!localGit.ok && !manifestData && !commitData) {
+        throw new Error('暂时无法连接 GitHub 读取更新状态，请检查网络或代理后重试');
+      }
+
+      if (localGit.ok) {
+        prefs.isGitInstall = true;
+        if (localGit.commitHash) prefs.localCommitSha = localGit.commitHash;
+        prefs.stGitBehind = localGit.isUpToDate === false;
+      } else {
+        prefs.stGitBehind = false;
+      }
+
+      if (manifestData && manifestData.version) {
+        prefs.latestVersion = String(manifestData.version).trim();
+        prefs.latestSummary = manifestData.releaseNotes || `远端 ${usedBranch} 分支版本 v${prefs.latestVersion}`;
+      }
+
+      if (commitData && commitData.sha) {
+        prefs.remoteCommitSha = String(commitData.sha).trim();
+        const rawMsg = (commitData.commit && commitData.commit.message) ? String(commitData.commit.message) : '';
+        prefs.remoteCommitMsg = rawMsg.split('\n')[0].trim().slice(0, 60) || '仓库文件已更新';
+        prefs.remoteCommitDate = (commitData.commit && ((commitData.commit.committer && commitData.commit.committer.date) || (commitData.commit.author && commitData.commit.author.date))) || '';
+        prefs.remoteCommitUrl = commitData.html_url || OFFICIAL_REPO_URL;
+
+        // 非 Git 手动解压安装：首次记录基线 Commit，之后只要有新文件提交就会触发提示
+        if (!prefs.localCommitSha && !prefs.baselineCommitSha) {
+          prefs.baselineCommitSha = prefs.remoteCommitSha;
+        }
+      }
+
+      prefs.lastCheckedAt = Date.now();
+      savePrefs();
+
+      const updKey = getUpdateKey();
+      if (hasAnyUpdate()) {
+        if (manual || prefs.notifiedUpdateKey !== updKey) {
+          prefs.notifiedUpdateKey = updKey;
+          savePrefs();
+          const msg = hasVersionUpdate()
+            ? `发现透镜新版本 v${prefs.latestVersion}！点击首页横幅或工坊 07 一键更新`
+            : `检测到透镜仓库有文件更新（${shortSha(prefs.remoteCommitSha) || '新提交'}${prefs.remoteCommitMsg ? ' · ' + prefs.remoteCommitMsg : ''}），可一键更新`;
+          notify(msg, 'success', '透镜更新提醒');
+        }
+      } else if (manual) {
+        const hashTip = prefs.localCommitSha ? ` (${shortSha(prefs.localCommitSha)})` : '';
+        notify(`当前已是最新文件 v${CURRENT_VERSION}${hashTip}`, 'info', '透镜更新');
+      }
+    } catch (err) {
+      lastError = err && err.message ? err.message : String(err);
+      if (manual) notify('检查更新失败：' + lastError, 'error', '透镜更新');
+    } finally {
+      checking = false;
+      emitChange();
+    }
+
+    return getState();
+  }
+
   async function triggerOneClickUpdate() {
     if (updating) return { ok: false, busy: true };
     updating = true;
@@ -315,15 +442,27 @@ export function initUpdateChecker() {
           });
           if (resp.ok) {
             const data = await resp.json().catch(() => ({}));
-            const shortHash = data && data.shortCommitHash ? ` (${data.shortCommitHash})` : '';
+            const pulledHash = (data && data.shortCommitHash) ? String(data.shortCommitHash).trim() : '';
+            const shortHashTip = pulledHash ? ` (${pulledHash})` : '';
+
+            if (pulledHash) {
+              prefs.localCommitSha = pulledHash;
+              prefs.baselineCommitSha = pulledHash;
+            } else if (prefs.remoteCommitSha) {
+              prefs.localCommitSha = prefs.remoteCommitSha;
+              prefs.baselineCommitSha = prefs.remoteCommitSha;
+            }
+            prefs.stGitBehind = false;
+            savePrefs();
+
             if (data && data.isUpToDate) {
               updateReadyReload = true;
-              updateNotice = `本地插件已是最新代码${shortHash}，如刚更新过点下方按钮刷新即可生效。`;
-              notify('本地插件已是最新版本' + shortHash, 'info', '透镜更新');
+              updateNotice = `本地插件已是最新代码${shortHashTip}，如刚拉取完点击下方刷新即可生效。`;
+              notify('本地插件已是最新文件' + shortHashTip, 'info', '透镜更新');
             } else {
               updateReadyReload = true;
-              updateNotice = `新版本已拉取完成${shortHash}！点击下方「立即刷新页面」即可启用最新版。`;
-              notify('更新拉取成功' + shortHash + '！点击刷新即可生效', 'success', '透镜更新');
+              updateNotice = `最新文件已拉取完成${shortHashTip}！点击下方「立即刷新页面」即可启用。`;
+              notify('更新拉取成功' + shortHashTip + '！点击刷新即可生效', 'success', '透镜更新');
             }
             updating = false;
             emitChange();
@@ -350,13 +489,25 @@ export function initUpdateChecker() {
   }
 
   function dismissCurrentBanner() {
-    if (hasNewVersion()) prefs.dismissedVersion = prefs.latestVersion;
+    if (hasAnyUpdate()) prefs.dismissedUpdateKey = getUpdateKey();
     if (justUpgraded) {
       justUpgraded = false;
       prefs.lastSeenVersion = CURRENT_VERSION;
     }
     savePrefs();
     emitChange();
+  }
+
+  function syncExtDrawerBadge() {
+    const updBtn = D.getElementById('lens-ext-update-now');
+    if (!updBtn || updBtn.disabled || updBtn.dataset.readyReload === '1') return;
+    if (hasAnyUpdate()) {
+      updBtn.textContent = hasVersionUpdate()
+        ? `⚡ 更新至 v${prefs.latestVersion}`
+        : `⚡ 有文件更新 · 升级`;
+    } else {
+      updBtn.textContent = '⚡ 一键更新插件';
+    }
   }
 
   function syncHomeBanner() {
@@ -373,11 +524,17 @@ export function initUpdateChecker() {
     const showUpgraded = prefs.showHomeBanner && justUpgraded && !showNew;
 
     if (!showNew && !showUpgraded) {
-      if (banner) banner.hidden = true;
+      if (banner) {
+        banner.hidden = true;
+        banner.dataset.lensSig = '';
+      }
       return;
     }
 
-    const bannerSig = `${showNew ? 'N' : 'U'}|${updateReadyReload ? 'R' : '0'}|${updating ? 'B' : '0'}|${prefs.latestVersion}|${CURRENT_VERSION}`;
+    const verUpd = hasVersionUpdate();
+    const commitTag = shortSha(prefs.remoteCommitSha);
+    const bannerSig = `${showNew ? 'N' : 'U'}|${verUpd ? 'V' : 'F'}|${updateReadyReload ? 'R' : '0'}|${updating ? 'B' : '0'}|${prefs.latestVersion}|${commitTag}|${CURRENT_VERSION}`;
+
     if (!banner) {
       banner = D.createElement('div');
       banner.id = 'lens-update-banner';
@@ -393,16 +550,24 @@ export function initUpdateChecker() {
         ? `<button type="button" class="lens-upd-act" id="lens-upd-direct" ${updating ? 'disabled' : ''}>${updating ? '更新中…' : '⚡ 一键更新'}</button>`
         : '');
 
+    let mainText = '';
+    if (updateReadyReload) {
+      mainText = '✅ <b>Lens OS</b> 最新文件已拉取完毕，刷新页面即可生效';
+    } else if (showNew) {
+      if (verUpd) {
+        mainText = `✨ 发现透镜新版本 <b>v${escHtml(prefs.latestVersion)}</b>${commitTag ? ` (#${escHtml(commitTag)})` : ''}（当前 v${CURRENT_VERSION}）`;
+      } else {
+        const note = prefs.remoteCommitMsg ? ` · ${escHtml(prefs.remoteCommitMsg)}` : '';
+        mainText = `✨ 检测到透镜文件有更新${commitTag ? ` <b>#${escHtml(commitTag)}</b>` : ''}${note}`;
+      }
+    } else {
+      mainText = `🎉 已升级至 <b>Lens OS v${CURRENT_VERSION}</b> · 点此查看更新内容 ›`;
+    }
+
     banner.innerHTML = `
-      <div class="lens-upd-main" id="lens-upd-open">
-        ${updateReadyReload
-          ? `✅ <b>Lens OS</b> 新版本已拉取完毕，刷新页面即可生效`
-          : (showNew
-            ? `✨ 发现透镜新版本 <b>v${escHtml(prefs.latestVersion)}</b>（当前 v${CURRENT_VERSION}）`
-            : `🎉 已升级至 <b>Lens OS v${CURRENT_VERSION}</b> · 点此查看更新内容 ›`)}
-      </div>
+      <div class="lens-upd-main" id="lens-upd-open">${mainText}</div>
       ${actionHtml}
-      <button type="button" class="lens-upd-close" id="lens-upd-dismiss" title="不再提示" aria-label="关闭">×</button>
+      <button type="button" class="lens-upd-close" id="lens-upd-dismiss" title="忽略本次提醒" aria-label="关闭">×</button>
     `;
 
     banner.querySelector('#lens-upd-open').addEventListener('click', (e) => {
@@ -445,24 +610,40 @@ export function initUpdateChecker() {
     const paint = () => {
       const st = getState();
       const timeText = st.lastCheckedAt ? new Date(st.lastCheckedAt).toLocaleString() : '尚未检查';
+      const commitDateText = st.remoteCommitDate ? new Date(st.remoteCommitDate).toLocaleString() : '';
+      const badgeStyle = st.updateReadyReload
+        ? 'color:#86efac;border-color:rgba(134,239,172,0.5);background:rgba(34,197,94,0.2);'
+        : (st.hasUpdate
+          ? 'color:#fecdd3;border-color:rgba(244,63,94,0.5);background:rgba(244,63,94,0.2);'
+          : 'color:#86efac;border-color:rgba(134,239,172,0.4);background:rgba(34,197,94,0.14);');
+      const badgeText = st.updateReadyReload
+        ? '待刷新生效'
+        : (st.hasVersionUpdate
+          ? `有新版 v${st.latestVersion}`
+          : (st.hasFileUpdate ? '有文件更新' : '当前最新'));
+
       container.innerHTML = `
         <div class="ws-card">
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
             <div style="min-width:0;">
-              <div style="font-size:15px;font-weight:700;color:#fff;">Lens OS v${escHtml(st.currentVersion)}</div>
+              <div style="font-size:15px;font-weight:700;color:#fff;">
+                Lens OS v${escHtml(st.currentVersion)}
+                ${st.localCommitSha ? `<span class="ws-sub" style="font-weight:500;margin-left:4px;">#${escHtml(shortSha(st.localCommitSha))}</span>` : ''}
+              </div>
               <div class="ws-sub" style="margin-top:3px;">上次检查：${escHtml(timeText)}</div>
               <a href="${escHtml(OFFICIAL_REPO_URL)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:4px;font-size:11.5px;color:var(--lens-accent-hi);text-decoration:none;">
                 GitHub · ${escHtml(OFFICIAL_REPO_OWNER)}/${escHtml(OFFICIAL_REPO_NAME)} ↗
               </a>
             </div>
-            <span class="ws-badge" style="flex-shrink:0;${st.updateReadyReload
-              ? 'color:#86efac;border-color:rgba(134,239,172,0.5);background:rgba(34,197,94,0.2);'
-              : (st.hasUpdate
-                ? 'color:#fecdd3;border-color:rgba(244,63,94,0.5);background:rgba(244,63,94,0.2);'
-                : 'color:#86efac;border-color:rgba(134,239,172,0.4);background:rgba(34,197,94,0.14);')}">
-              ${st.updateReadyReload ? '待刷新生效' : (st.hasUpdate ? `有新版 v${escHtml(st.latestVersion)}` : '当前最新')}
-            </span>
+            <span class="ws-badge" style="flex-shrink:0;${badgeStyle}">${escHtml(badgeText)}</span>
           </div>
+
+          ${st.remoteCommitShort ? `
+            <div style="margin-top:9px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);font-size:11.5px;color:var(--lens-muted);line-height:1.55;">
+              <div>远端最新提交：<b style="color:#fff;">#${escHtml(st.remoteCommitShort)}</b>${commitDateText ? ` · ${escHtml(commitDateText)}` : ''}</div>
+              ${st.remoteCommitMsg ? `<div style="margin-top:2px;color:rgba(220,222,238,0.86);">提交说明：${escHtml(st.remoteCommitMsg)}</div>` : ''}
+            </div>
+          ` : ''}
 
           ${st.updateNotice ? `
             <div class="ws-tip" style="margin-top:10px;border-color:rgba(134,239,172,0.4);background:rgba(34,197,94,0.12);color:#dcfce7;">
@@ -472,7 +653,9 @@ export function initUpdateChecker() {
 
           ${!st.updateReadyReload && st.hasUpdate ? `
             <div class="ws-tip" style="margin-top:10px;">
-              ✨ 检测到新版本 <b>v${escHtml(st.latestVersion)}</b>：${escHtml(st.latestSummary || '点击下方即可直接拉取最新更新')}
+              ✨ ${st.hasVersionUpdate
+                ? `检测到新版本 <b>v${escHtml(st.latestVersion)}</b>，点击下方即可原地拉取升级。`
+                : `检测到仓库有新的文件更新（即使版本号未变也可直接拉取），点击下方一键同步。`}
             </div>
           ` : ''}
 
@@ -484,7 +667,7 @@ export function initUpdateChecker() {
 
           <div class="ws-row-gap" style="margin-top:11px;">
             <button type="button" class="ws-btn" id="upd-check-btn" style="flex:1;" ${st.checking || st.updating ? 'disabled' : ''}>
-              ${st.checking ? '检查中…' : '🔍 检查更新'}
+              ${st.checking ? '检查中…' : '🔍 立即检查更新'}
             </button>
             ${st.updateReadyReload
               ? '<button type="button" class="ws-btn primary" id="upd-reload-btn" style="flex:1;">🔄 立即刷新页面生效</button>'
@@ -496,15 +679,15 @@ export function initUpdateChecker() {
         <div class="ws-card-list">
           <div class="ws-list-row">
             <div class="ws-row-main">
-              <div class="ws-row-title">打开酒馆时自动静默检查更新</div>
-              <div class="ws-row-desc">每 6 小时自动检测一次，不弹窗不卡顿</div>
+              <div class="ws-row-title">自动追踪仓库文件更新</div>
+              <div class="ws-row-desc">打开或切回酒馆时静默检查（3 分钟冷却），只要有文件提交就提醒</div>
             </div>
             <button type="button" class="ws-switch ${st.autoCheck ? 'on' : ''}" id="upd-sw-auto"></button>
           </div>
           <div class="ws-list-row">
             <div class="ws-row-main">
               <div class="ws-row-title">首页显示更新提示横幅与红点</div>
-              <div class="ws-row-desc">有新版本时在首页顶部展示，可直接点一键更新</div>
+              <div class="ws-row-desc">检测到新版本或新文件提交时在首页顶部展示，可直接点一键更新</div>
             </div>
             <button type="button" class="ws-switch ${st.showHomeBanner ? 'on' : ''}" id="upd-sw-banner"></button>
           </div>
@@ -551,14 +734,26 @@ export function initUpdateChecker() {
     paint();
   }
 
-  P.setTimeout(async () => {
+  // 启动后自动检查（3 分钟冷却）
+  P.setTimeout(() => {
     syncHomeBanner();
+    syncExtDrawerBadge();
     if (prefs.autoCheck && Date.now() - (prefs.lastCheckedAt || 0) > CHECK_COOLDOWN_MS) {
       checkForUpdates(false);
     }
-  }, 3500);
+  }, 2500);
 
-  P.setInterval(syncHomeBanner, 2500);
+  // 切回酒馆页面时若超过冷却时间，静默检测是否有新文件提交
+  D.addEventListener('visibilitychange', () => {
+    if (!D.hidden && prefs.autoCheck && Date.now() - (prefs.lastCheckedAt || 0) > CHECK_COOLDOWN_MS) {
+      checkForUpdates(false);
+    }
+  });
+
+  P.setInterval(() => {
+    syncHomeBanner();
+    syncExtDrawerBadge();
+  }, 2500);
 
   return {
     checkForUpdates,
