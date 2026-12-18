@@ -1,4 +1,4 @@
-/* Lens OS Module: Preset & Thinking Floating Console v2.7.2
+/* Lens OS Module: Preset & Thinking Floating Console v2.7.3
  * 透明无底框独立悬浮图标（8款可选） + 视口完美居中悬浮窗 + 禁止原生思考 + 一键切换第二人称Airp/第三人称小说 + 喵预设快切 + 自定义方案保存
  */
 import {
@@ -1845,10 +1845,10 @@ export function initPresetFloat() {
         <div class="card">
           <div class="sec-row">
             <span class="sec-title">🔐 3 · 输入转义（输出端流式自动还原）</span>
-            <span class="sec-sub">${{ off: '关闭', compact: '四档码点', json_escape: '一档\u', broken_bar: '二档断词' }[ep.escapeMode]}</span>
+            <span class="sec-sub">${{ off: '关闭', compact: '四档码点', json_escape: '一档\\u', broken_bar: '二档断词' }[ep.escapeMode]}</span>
           </div>
           <div class="seg4">
-            ${[['off', '关闭'], ['compact', '四档 ⟦U⟧'], ['json_escape', '一档 \u'], ['broken_bar', '二档 ¦']].map(([v, l]) => `
+            ${[['off', '关闭'], ['compact', '四档 ⟦U⟧'], ['json_escape', '一档 \\u'], ['broken_bar', '二档 ¦']].map(([v, l]) => `
               <button type="button" class="seg-btn ${ep.escapeMode === v ? 'active' : ''}" data-ef-esc="${v}">${l}</button>
             `).join('')}
           </div>

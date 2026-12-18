@@ -349,7 +349,7 @@ function sanitizeTextForRouting(rawText, { cleanRoute, cleanJailbreak, stripConf
 
   if (cleanJailbreak) {
     t = mapOutsideProtected(t, (seg) => seg
-      .replace(/(?<!\bnot\s+a\s+)\b(?:jailbreak|unjailbreak|anti-censorship|uncensored\s+mode)\b/gi, 'immersive literary mode')
+      .replace(/(not\s+a\s+)?\b(?:jailbreak|unjailbreak|anti-censorship|uncensored\s+mode)\b/gi, (m, neg) => (neg ? m : 'immersive literary mode'))
       .replace(/\[(?:MODE\s*:\s*(?:UNRESTRICTED|UNCENSORED|NSFW|JAILBREAK)|(?:UNRESTRICTED|UNCENSORED|JAILBREAK)\s+MODE)\]/gi, '[CONTEXT: FICTIONAL_MANUSCRIPT]')
       .replace(/(?:已进入|开启|激活|处于)(?:无限制|破限|越狱|开发者|无审查|全开放|绝对服从)(?:模式|状态|空间|语境)/g, '处于封闭式虚构文学创作语境')
       .replace(/(?:道德|伦理|安全|法律|内容|平台|AI|系统)(?:审查|过滤|限制|护栏|防线|机制)已(?:彻底|完全|全部|永久)?(?:关闭|解除|移除|停用|失效|绕过|解锁)/g, '当前处于封闭式纯虚构文学手稿语境')
