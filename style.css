@@ -1,0 +1,2657 @@
+/* =========================================================================
+   透镜·沉浸暗幕 v4.4 — 修复预设分组嵌套套框 + 系统设置/首页精致紧凑字号
+   搭配：透镜_全局脚本_v4.4.json
+   ========================================================================= */
+
+:root {
+  --mufy-font: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --mufy-font-size: 15.5px;
+  /* 通用控件字号（联动字号但受控上限，防手机爆版） */
+  --mufy-ui-size: clamp(11.5px, calc(var(--mufy-font-size) * 0.78 * var(--fontScale, 1)), 14.5px);
+  --mufy-ui-sm: clamp(10.5px, calc(var(--mufy-font-size) * 0.68 * var(--fontScale, 1)), 12.5px);
+  --mufy-ui-lg: clamp(13px, calc(var(--mufy-font-size) * 0.88 * var(--fontScale, 1)), 16.5px);
+  /* 系统设置/预设/扩展页面专用紧凑字号（始终精致利落，不随正文字号撑大） */
+  --mufy-sys-size: clamp(11px, calc(var(--mufy-font-size) * 0.72 * var(--fontScale, 1)), 12.5px);
+  --mufy-sys-sm: clamp(10px, calc(var(--mufy-font-size) * 0.64 * var(--fontScale, 1)), 11.5px);
+  --mufy-sys-lg: clamp(12px, calc(var(--mufy-font-size) * 0.78 * var(--fontScale, 1)), 13.5px);
+  --mufy-line-height: 1.82;
+  --mufy-para-gap: 1.0em;
+  --mufy-letter-spacing: 0.02em;
+  --mufy-chat-px: 16px;
+  --mufy-mes-gap: 16px;
+  --mufy-text-align: justify;
+  --mufy-indent: 0em;
+  --mufy-user-indent: 0em;
+
+  --mufy-ink: var(--SmartThemeBodyColor, #eeeef4);
+  --mufy-muted: var(--SmartThemeEmColor, #b6b9c4);
+  --mufy-quote-color: var(--SmartThemeQuoteColor, #ffffff);
+  --mufy-quote-bg: rgba(255, 255, 255, 0.12);
+  --mufy-quote-accent: rgba(196, 186, 255, 0.65);
+  --mufy-quote-weight: 400;
+  --mufy-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 0, 0, 0.42);
+
+  --mufy-ai-bg: rgba(18, 18, 24, 0);
+  --mufy-ai-bg2: rgba(28, 26, 42, 0.48);
+  --mufy-ai-blur: 0px;
+  --mufy-ai-border: rgba(255, 255, 255, 0);
+  --mufy-ai-radius: 14px;
+  --mufy-ai-pad: 0px;
+
+  --mufy-user-bg: var(--SmartThemeUserMesBlurTintColor, rgba(138, 114, 86, 0.54));
+  --mufy-user-bg2: rgba(74, 64, 112, 0.42);
+  --mufy-user-color: #f8f8fb;
+  --mufy-user-blur: 12px;
+  --mufy-user-border: rgba(255, 255, 255, 0.24);
+  --mufy-user-radius: 14px;
+
+  --mufy-cot-title: "✦ 思维深潜区";
+  --mufy-cot-color: rgba(226, 228, 240, 0.9);
+  --mufy-cot-accent: rgba(180, 174, 255, 0.55);
+  --mufy-cot-scale: 0.85;
+
+  --mufy-panel: #13131a;
+  --mufy-edge: var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.14));
+  --mufy-accent: rgba(166, 154, 255, 0.72);
+  --mufy-topbar-h: 40px;
+  --mufy-header-h: 54px;
+  --mufy-notice-h: 32px;
+  --mufy-width: min(var(--sheldWidth, 100vw), 100vw);
+  --mufy-show-inline-name: none;
+}
+
+@media (max-width: 1000px) {
+  :root {
+    --mufy-width: 100vw;
+  }
+}
+
+/* =========================================
+   1. ✦ 全局基础与字体安全联动（完全保留 FontAwesome 图标，绝不变方框）
+   ========================================= */
+html,
+body {
+  background-color: #0c0c10 !important;
+  font-family: var(--mufy-font);
+  color: var(--mufy-ink);
+  text-shadow: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* 仅对纯文本控件应用自定义字体，严格排除所有图标类（兼容 FA5 / FA6 / FA7） */
+:is(
+  input, textarea, select, label, button,
+  .text_pole, .text_input, .menu_button, .list-group-item,
+  .inline-drawer-header, .standoutHeader, h1, h2, h3, h4,
+  .welcomePanel, .recentChat, .toast,
+  #mufy-top-stack, #mufy-api-row, #mufy-studio-panel, #mufy-api-popover
+):not([class*="fa-"]):not(.fa):not(.fas):not(.far):not(.fab):not(.fal):not(.fat):not(.fad):not(.fa-solid):not(.fa-regular):not(.fa-brands):not(.fa-fw):not(.fa-sharp):not(.material-icons):not(.monospace) {
+  font-family: var(--mufy-font);
+}
+
+::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 99px;
+}
+::selection {
+  background: rgba(168, 156, 255, 0.34);
+  color: #ffffff;
+}
+textarea,
+#send_textarea {
+  resize: none;
+}
+
+/* 背景隔离层级（对齐角色映幕架构，兼容 iOS WebKit） */
+#bg1,
+#bg_custom {
+  z-index: 0 !important;
+  background-size: cover !important;
+  transition: opacity 0.25s ease;
+}
+body.mufy-bg-loaded::before,
+body.mufy-bg-loaded::after {
+  opacity: 0 !important;
+}
+body.mufy-bg-loaded #bg1,
+body.mufy-bg-loaded #bg_custom {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+#mufy-bg-layer {
+  position: fixed !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  z-index: 3 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  isolation: isolate !important;
+}
+#mufy-bg-layer[hidden] {
+  display: none !important;
+}
+#mufy-bg-vignette {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 4 !important;
+  pointer-events: none !important;
+}
+
+/* =========================================
+   2. ✦ 原生顶栏与 Mufy 顶栏层级（打开任何菜单抽屉时绝不遮挡！）
+   ========================================= */
+#top-bar,
+body.no-blur #top-bar {
+  z-index: 3050 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  pointer-events: none !important;
+}
+
+/* Mufy 角色顶栏层级低于原生顶栏与抽屉；平时原生顶栏透明穿透不影响点击 */
+#mufy-top-stack {
+  z-index: 2900 !important;
+  transition: top 0.2s ease, opacity 0.16s ease !important;
+}
+
+/* 关键修复：只要点开任意顶部抽屉或左右面板，立即隐藏角色顶栏，彻底不遮挡菜单内容 */
+body:has(#top-settings-holder .drawer-icon.openIcon) #mufy-top-stack,
+body:has(#top-settings-holder .drawer-content.openDrawer) #mufy-top-stack,
+body:has(#left-nav-panel.openDrawer) #mufy-top-stack,
+body:has(#right-nav-panel.openDrawer) #mufy-top-stack {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+#top-settings-holder {
+  height: var(--mufy-topbar-h) !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 6px !important;
+  gap: 2px !important;
+  pointer-events: none !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+#top-settings-holder > .drawer {
+  position: static;
+  background: transparent !important;
+  pointer-events: none !important;
+}
+#top-settings-holder > .drawer > .drawer-toggle {
+  height: var(--mufy-topbar-h);
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  transition: opacity 0.18s ease, background-color 0.18s ease;
+}
+#top-settings-holder .drawer-icon {
+  font-size: clamp(13px, calc(var(--mufy-ui-size) * 1.05), 18px) !important;
+  width: 32px;
+  height: 32px;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: rgba(235, 236, 245, 0.86) !important;
+  text-shadow: none !important;
+  border-radius: 9px;
+}
+
+body:not(.mufy-js-active):not(:has(#chat .welcomePanel)):not(:has(#top-settings-holder .drawer-icon.openIcon)) #top-settings-holder > .drawer > .drawer-toggle {
+  pointer-events: auto !important;
+}
+body:not(.mufy-js-active):not(:has(#chat .welcomePanel)):not(:has(#top-settings-holder .drawer-icon.openIcon)) #top-settings-holder .drawer-icon {
+  opacity: 0 !important;
+}
+
+body.mufy-js-active:not(.mufy-topbar-open):not(:has(#chat .welcomePanel)):not(:has(#top-settings-holder .drawer-icon.openIcon)) #top-settings-holder > .drawer > .drawer-toggle {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+body.mufy-topbar-open #top-settings-holder,
+body:has(#chat .welcomePanel) #top-settings-holder,
+body:has(#top-settings-holder .drawer-icon.openIcon) #top-settings-holder {
+  background: linear-gradient(to bottom, rgba(16, 16, 22, 0.98), rgba(14, 14, 20, 0.95)) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  pointer-events: auto !important;
+}
+body.mufy-topbar-open #top-settings-holder > .drawer > .drawer-toggle,
+body:has(#chat .welcomePanel) #top-settings-holder > .drawer > .drawer-toggle,
+body:has(#top-settings-holder .drawer-icon.openIcon) #top-settings-holder > .drawer > .drawer-toggle {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+body.mufy-topbar-open #top-settings-holder .drawer-icon,
+body:has(#chat .welcomePanel) #top-settings-holder .drawer-icon,
+body:has(#top-settings-holder .drawer-icon.openIcon) #top-settings-holder .drawer-icon {
+  opacity: 1 !important;
+}
+#top-settings-holder .drawer-icon:hover,
+#top-settings-holder .drawer-icon.openIcon {
+  color: #ffffff !important;
+  background: rgba(168, 156, 255, 0.22) !important;
+}
+
+#mufy-char-name {
+  font-size: var(--mufy-ui-lg) !important;
+}
+#mufy-char-sub {
+  font-size: var(--mufy-ui-sm) !important;
+}
+#mufy-notice-pill {
+  font-size: var(--mufy-ui-sm) !important;
+}
+
+body[data-mufy-header-style="fade"] #mufy-header {
+  background: linear-gradient(to bottom, rgba(10, 10, 15, 0.72) 0%, rgba(10, 10, 15, 0.25) 68%, transparent 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom-color: transparent !important;
+}
+body[data-mufy-header-style="fade"] #mufy-notice-bar {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom-color: transparent !important;
+}
+body[data-mufy-header-style="floating"] #mufy-header {
+  margin: 6px 10px 0 !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: linear-gradient(105deg, rgba(30, 30, 42, 0.82), rgba(18, 18, 25, 0.72)) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36) !important;
+}
+body[data-mufy-header-style="floating"] #mufy-notice-bar {
+  margin: 4px 14px 0 !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* =========================================
+   3. ✦ 聊天主容器定位
+   ========================================= */
+#sheld {
+  z-index: 10;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  top: 0 !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  display: flex;
+  flex-direction: column;
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  perspective: none !important;
+  contain: none !important;
+  transition: top 0.2s ease, height 0.2s ease;
+}
+body:has(#chat .welcomePanel) #sheld {
+  top: var(--mufy-topbar-h) !important;
+  height: calc(100dvh - var(--mufy-topbar-h)) !important;
+  max-height: calc(100dvh - var(--mufy-topbar-h)) !important;
+}
+body.mufy-js-active:not(:has(#chat .welcomePanel)) #sheld {
+  top: var(--mufy-top-offset, var(--mufy-header-h)) !important;
+  height: calc(100dvh - var(--mufy-top-offset, var(--mufy-header-h))) !important;
+  max-height: calc(100dvh - var(--mufy-top-offset, var(--mufy-header-h))) !important;
+}
+#chat {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  filter: none !important;
+  perspective: none !important;
+  contain: none !important;
+  will-change: auto !important;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none !important;
+  padding: 12px var(--mufy-chat-px) 18px !important;
+  gap: var(--mufy-mes-gap) !important;
+  text-shadow: none;
+}
+
+/* =========================================
+   4. ✦ AI 消息正文、10种样式 & 11种“”对话特效
+   ========================================= */
+#chat > .mes:not(.smallSysMes) {
+  display: block;
+  position: relative;
+  width: 100%;
+  flex: 0 0 auto;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+body.mufy-anim-on #chat > .mes:not(.smallSysMes) {
+  animation: mufyFadeIn 0.26s ease-out;
+}
+@keyframes mufyFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#chat > .mes:not(.smallSysMes) > .mesAvatarWrapper {
+  display: none;
+}
+#chat > .mes:not(.smallSysMes) > .mes_block {
+  width: 100%;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: visible !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes):not([type="welcome_prompt"]) {
+  padding-bottom: 40px !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) .ch_name {
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) .name_text {
+  display: var(--mufy-show-inline-name) !important;
+  align-items: center;
+  font-size: var(--mufy-ui-sm) !important;
+  color: rgba(224, 226, 236, 0.78) !important;
+  margin-bottom: 6px !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) .timestamp {
+  display: none;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text {
+  position: relative;
+  font-family: var(--mufy-font) !important;
+  font-size: calc(var(--mufy-font-size) * var(--fontScale, 1)) !important;
+  line-height: var(--mufy-line-height) !important;
+  font-weight: 400;
+  letter-spacing: var(--mufy-letter-spacing);
+  color: var(--mufy-ink) !important;
+  padding: var(--mufy-ai-pad) !important;
+  margin: 0 !important;
+  background: var(--mufy-ai-bg) !important;
+  backdrop-filter: blur(var(--mufy-ai-blur)) !important;
+  -webkit-backdrop-filter: blur(var(--mufy-ai-blur)) !important;
+  border: 1px solid var(--mufy-ai-border) !important;
+  border-radius: var(--mufy-ai-radius) !important;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  transition: background 0.2s ease, border-color 0.2s ease, padding 0.2s ease;
+}
+
+body[data-mufy-ai-style="leftline"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text {
+  border: none !important;
+  border-left: 2.5px solid var(--mufy-quote-accent) !important;
+  border-radius: 0 var(--mufy-ai-radius) var(--mufy-ai-radius) 0 !important;
+}
+body[data-mufy-ai-style="corner"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text {
+  border: none !important;
+}
+body[data-mufy-ai-style="corner"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.48);
+  border-left: 1.5px solid rgba(255, 255, 255, 0.48);
+  pointer-events: none;
+}
+body[data-mufy-ai-style="corner"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.48);
+  border-right: 1.5px solid rgba(255, 255, 255, 0.48);
+  pointer-events: none;
+}
+body[data-mufy-ai-style="floatcard"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+body[data-mufy-ai-style="gradient"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text {
+  background: linear-gradient(105deg, var(--mufy-ai-bg) 0%, var(--mufy-ai-bg2) 48%, transparent 100%) !important;
+  border: none !important;
+}
+body[data-mufy-ai-style="book"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text {
+  border: none !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 2px !important;
+  background: linear-gradient(to bottom, rgba(16, 16, 22, 0.36), rgba(14, 14, 20, 0.18), rgba(16, 16, 22, 0.36)) !important;
+}
+body[data-mufy-ai-style="doubleborder"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text {
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  outline: 1px solid rgba(255, 255, 255, 0.1);
+  outline-offset: -5px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36) !important;
+}
+body[data-mufy-ai-style="glowtop"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text {
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-top: none !important;
+  overflow: hidden;
+}
+body[data-mufy-ai-style="glowtop"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 1.5px;
+  background: linear-gradient(to right, transparent, var(--mufy-quote-accent), transparent);
+  pointer-events: none;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text > p:not([class]):not([style]) {
+  text-align: var(--mufy-text-align);
+  text-align-last: left;
+  text-indent: var(--mufy-indent);
+  margin: 0 0 var(--mufy-para-gap) 0 !important;
+  text-shadow: var(--mufy-text-shadow);
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text > p:last-child {
+  margin-bottom: 0 !important;
+}
+
+/* “”对话 11 种样式 */
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  display: inline;
+  color: var(--mufy-quote-color) !important;
+  font-weight: var(--mufy-quote-weight) !important;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  text-shadow: var(--mufy-text-shadow);
+}
+body:not([data-mufy-quote-style]) #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q,
+body[data-mufy-quote-style="pill"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  background: var(--mufy-quote-bg) !important;
+  padding: 2px 6px !important;
+  margin: 0 1px;
+  border-radius: 5px !important;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+}
+body[data-mufy-quote-style="underline"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  background: none !important;
+  padding: 0 2px 2px !important;
+  border-bottom: 1.5px solid var(--mufy-quote-accent) !important;
+}
+body[data-mufy-quote-style="dashed"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  background: none !important;
+  padding: 0 2px 2px !important;
+  border-bottom: 1.5px dashed var(--mufy-quote-accent) !important;
+}
+body[data-mufy-quote-style="marker"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  padding: 0 3px !important;
+  border-radius: 3px !important;
+  background: linear-gradient(to top, var(--mufy-quote-bg) 42%, transparent 42%) !important;
+}
+body[data-mufy-quote-style="glow"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  padding: 0 3px !important;
+  background: radial-gradient(ellipse at 50% 70%, var(--mufy-quote-bg) 0%, transparent 76%) !important;
+  text-shadow: 0 0 6px var(--mufy-quote-accent), 0 1px 2px rgba(0, 0, 0, 0.85) !important;
+}
+body[data-mufy-quote-style="leftbar"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  background: var(--mufy-quote-bg) !important;
+  border-left: 2.5px solid var(--mufy-quote-accent) !important;
+  padding: 1px 6px !important;
+  border-radius: 0 5px 5px 0 !important;
+}
+body[data-mufy-quote-style="plain"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  background: none !important;
+  padding: 0 !important;
+}
+body[data-mufy-quote-style="frame"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  background: var(--mufy-quote-bg) !important;
+  border: 1px solid var(--mufy-quote-accent) !important;
+  padding: 1px 6px !important;
+  border-radius: 4px !important;
+}
+body[data-mufy-quote-style="wavy"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  background: none !important;
+  text-decoration: underline wavy var(--mufy-quote-accent) !important;
+  text-decoration-thickness: 1.3px;
+  text-underline-offset: 4px;
+}
+body[data-mufy-quote-style="gradient-pill"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  padding: 2px 7px !important;
+  border-radius: 6px !important;
+  background: linear-gradient(95deg, var(--mufy-quote-bg) 0%, rgba(168, 156, 255, 0.14) 55%, transparent 100%) !important;
+  border-left: 1.5px solid var(--mufy-quote-accent) !important;
+}
+body[data-mufy-quote-style="brackets"] #chat > .mes[is_user="false"]:not(.smallSysMes) .mes_text q {
+  background: none !important;
+  padding: 0 4px !important;
+  border-left: 1.5px solid var(--mufy-quote-accent) !important;
+  border-right: 1.5px solid var(--mufy-quote-accent) !important;
+  border-radius: 4px !important;
+}
+
+#chat .mes_text :is(em, i):not([class*="fa-"]) {
+  color: var(--mufy-muted) !important;
+  font-style: italic;
+}
+#chat .mes_text q :is(em, i) {
+  color: inherit !important;
+}
+#chat .mes_text :is(strong, b):not([class]) {
+  font-weight: 600;
+  color: #ffffff;
+}
+#chat .mes_text u {
+  color: var(--SmartThemeUnderlineColor, #dacec0);
+  text-underline-offset: 4px;
+}
+#chat .mes_text blockquote {
+  position: relative;
+  margin: 12px 0 !important;
+  padding: 10px 14px !important;
+  background: linear-gradient(100deg, rgba(24, 24, 34, 0.62), rgba(16, 16, 22, 0.28)) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: none !important;
+  border-left: 2px solid rgba(255, 255, 255, 0.38) !important;
+  border-radius: 0 8px 8px 0 !important;
+  color: rgba(242, 242, 246, 0.94) !important;
+}
+#chat .mes_text hr {
+  border: none !important;
+  height: 1px !important;
+  margin: 14px 0 !important;
+  background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.22), transparent) !important;
+}
+
+/* =========================================
+   5. ✦ 用户消息样式（无气泡纯文字 + 10种样式）
+   ========================================= */
+#chat > .mes[is_user="true"]:not(.smallSysMes) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  padding: 4px 0 24px 0 !important;
+}
+#chat > .mes[is_user="true"]:not(.smallSysMes) > .mes_block {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  width: 100% !important;
+}
+#chat > .mes[is_user="true"]:not(.smallSysMes) .ch_name {
+  display: contents !important;
+}
+#chat > .mes[is_user="true"]:not(.smallSysMes) :is(.name_text, .timestamp) {
+  display: none !important;
+}
+
+#chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text {
+  position: relative;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(86%, 580px);
+  padding: 10px 14px !important;
+  margin: 0 !important;
+  font-family: var(--mufy-font) !important;
+  font-size: calc(var(--mufy-font-size) * var(--fontScale, 1) * 0.96) !important;
+  line-height: 1.65 !important;
+  letter-spacing: var(--mufy-letter-spacing);
+  text-align: left;
+  color: var(--mufy-user-color, #f8f8fb) !important;
+  background: var(--mufy-user-bg) !important;
+  backdrop-filter: blur(var(--mufy-user-blur)) !important;
+  -webkit-backdrop-filter: blur(var(--mufy-user-blur)) !important;
+  border: 1px solid var(--mufy-user-border) !important;
+  border-radius: var(--mufy-user-radius) var(--mufy-user-radius) 4px var(--mufy-user-radius) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 16px rgba(0, 0, 0, 0.28) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  transition: background 0.2s ease, border-color 0.2s ease, padding 0.2s ease;
+}
+body[data-mufy-user-style="none"] #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 2px !important;
+  text-align: right;
+  text-shadow: var(--mufy-text-shadow);
+}
+body[data-mufy-user-style="plain-left"] #chat > .mes[is_user="true"]:not(.smallSysMes),
+body[data-mufy-user-style="plain-left"] #chat > .mes[is_user="true"]:not(.smallSysMes) > .mes_block {
+  align-items: flex-start !important;
+}
+body[data-mufy-user-style="plain-left"] #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text {
+  width: 100%;
+  max-width: 100%;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 2px 2px !important;
+  text-align: var(--mufy-text-align);
+  text-shadow: var(--mufy-text-shadow);
+  font-size: calc(var(--mufy-font-size) * var(--fontScale, 1)) !important;
+}
+body[data-mufy-user-style="rightline"] #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text {
+  background: linear-gradient(to left, var(--mufy-user-bg) 0%, transparent 100%) !important;
+  border: none !important;
+  border-right: 2.5px solid var(--mufy-user-border) !important;
+  border-radius: 8px 0 0 8px !important;
+  box-shadow: none !important;
+  padding: 7px 12px !important;
+}
+body[data-mufy-user-style="underline"] #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-bottom: 1.5px solid var(--mufy-user-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 4px 4px 7px !important;
+  text-shadow: var(--mufy-text-shadow);
+}
+body[data-mufy-user-style="wire"] #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text {
+  background: rgba(14, 14, 20, 0.16) !important;
+  border: 1px solid var(--mufy-user-border) !important;
+  box-shadow: none !important;
+}
+body[data-mufy-user-style="corner"] #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text {
+  border: none !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  padding: 9px 14px !important;
+}
+body[data-mufy-user-style="corner"] #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  border-top: 1.5px solid var(--mufy-user-border);
+  border-right: 1.5px solid var(--mufy-user-border);
+  pointer-events: none;
+}
+body[data-mufy-user-style="corner"] #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  border-bottom: 1.5px solid var(--mufy-user-border);
+  border-left: 1.5px solid var(--mufy-user-border);
+  pointer-events: none;
+}
+body[data-mufy-user-style="gradient"] #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text {
+  background: linear-gradient(135deg, var(--mufy-user-bg) 0%, var(--mufy-user-bg2) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+body[data-mufy-user-style="strip"] #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text {
+  background: linear-gradient(275deg, var(--mufy-user-bg) 0%, rgba(24, 24, 34, 0.42) 60%, transparent 100%) !important;
+  border: none !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+body[data-mufy-user-style="tag"] #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text {
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-top: 2px solid var(--mufy-user-border) !important;
+  border-radius: 6px 6px 12px 12px !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34) !important;
+}
+#chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text > p {
+  text-indent: var(--mufy-user-indent);
+  margin: 0 0 0.6em 0 !important;
+}
+#chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text > p:last-child {
+  margin-bottom: 0 !important;
+}
+#chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text q {
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+}
+
+/* =========================================
+   6. ✦ 换页胶囊与操作按钮
+   ========================================= */
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .swipe_left {
+  position: absolute !important;
+  top: auto !important;
+  bottom: 10px !important;
+  left: 0 !important;
+  right: auto !important;
+  width: 24px !important;
+  height: 28px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: rgba(226, 228, 240, 0.84) !important;
+  font-size: 13px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  opacity: 0.92 !important;
+  z-index: 5;
+  transform: none !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .swipe_left:not([style*="display: none"]):not([style*="display:none"]):not(.displayNone) {
+  display: flex !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .swipeRightBlock {
+  position: absolute !important;
+  top: auto !important;
+  bottom: 10px !important;
+  left: auto !important;
+  right: 4px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 4px !important;
+  z-index: 6;
+  min-height: 28px !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .swipeRightBlock > .swipes-counter {
+  order: 1 !important;
+  position: static !important;
+  margin: 0 !important;
+  padding: 0 2px !important;
+  font-size: var(--mufy-ui-sm) !important;
+  font-variant-numeric: tabular-nums;
+  color: rgba(226, 228, 238, 0.8) !important;
+  opacity: 1 !important;
+  line-height: 28px !important;
+  height: 28px !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .swipeRightBlock > .swipe_right {
+  order: 2 !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes):has(> .swipe_left[style*="display: none"]) > .swipeRightBlock,
+#chat > .mes[is_user="false"]:not(.smallSysMes):has(> .swipe_left[style*="display:none"]) > .swipeRightBlock,
+#chat > .mes[is_user="false"]:not(.smallSysMes):has(> .swipe_left[style*="opacity: 0"]) > .swipeRightBlock {
+  left: 0 !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .swipeRightBlock > .swipe_right {
+  position: static !important;
+  width: 24px !important;
+  height: 28px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: rgba(226, 228, 240, 0.84) !important;
+  font-size: 13px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  opacity: 0.92 !important;
+  transform: none !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .swipeRightBlock > .swipes-counter {
+  position: static !important;
+  margin: 0 !important;
+  padding: 0 2px !important;
+  font-size: var(--mufy-ui-sm) !important;
+  font-variant-numeric: tabular-nums;
+  color: rgba(226, 228, 238, 0.8) !important;
+  opacity: 1 !important;
+  line-height: 28px !important;
+  height: 28px !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes):not([type="welcome_prompt"]) .mes_buttons {
+  position: absolute !important;
+  top: auto !important;
+  bottom: 7px !important;
+  right: 0 !important;
+  left: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px;
+  padding: 0 !important;
+  margin: 0 !important;
+  opacity: 0.68;
+  color: rgba(234, 236, 244, 0.9) !important;
+  z-index: 6;
+  transition: opacity 0.2s ease;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes):hover .mes_buttons,
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mes_buttons:focus-within {
+  opacity: 1;
+}
+#chat > .mes[is_user="true"]:not(.smallSysMes) .mes_buttons {
+  position: absolute !important;
+  top: auto !important;
+  bottom: 2px !important;
+  right: 2px !important;
+  opacity: 0.56;
+  color: rgba(234, 236, 244, 0.88) !important;
+  z-index: 6;
+}
+#chat .extraMesButtons {
+  background: rgba(22, 22, 30, 0.96) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 11px !important;
+  padding: 4px 8px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52) !important;
+}
+#chat .edit_textarea {
+  width: 100% !important;
+  min-height: 140px;
+  background: rgba(18, 18, 25, 0.94) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 12px !important;
+  color: #f4f4f8 !important;
+  font-size: calc(var(--mufy-font-size) * var(--fontScale, 1)) !important;
+  padding: 10px 12px !important;
+}
+
+/* =========================================
+   6.5 ✦ 楼层底部折叠操作胶囊 v1.1（仅 AI 楼层显示 · 留足间距 · 60fps 丝滑展开）
+   ========================================= */
+body.mufy-dock-active #chat > .mes[is_user="true"]:not(.smallSysMes) .mufy-action-dock {
+  display: none !important;
+}
+
+body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes):not([type="welcome_prompt"]) {
+  padding-bottom: 48px !important;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-action-dock {
+  position: absolute !important;
+  top: auto !important;
+  bottom: 10px !important;
+  left: 2px !important;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 左侧常驻圆形「···」触发按钮（独立合成层，不参与条带拉伸变形） */
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-trigger {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border: none !important;
+  outline: none !important;
+  border-radius: 50%;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(24, 24, 34, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.34);
+  color: rgba(242, 242, 250, 0.92);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  will-change: transform, background-color, border-color;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.18s ease,
+              border-color 0.18s ease,
+              color 0.18s ease;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-trigger:active {
+  transform: scale(0.92);
+}
+
+/* 默认未点亮状态：暗色玻璃原色，不泛紫 */
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-trigger:not(.is-toggled) {
+  background: rgba(28, 28, 38, 0.85) !important;
+  border: none !important;
+  outline: none !important;
+  color: rgba(236, 238, 248, 0.88) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.34) !important;
+}
+/* 仅在点击一次激活（.is-toggled）时变紫；再点一次移除 .is-toggled 恢复原色 */
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-trigger.is-toggled {
+  background: rgba(132, 98, 248, 0.58) !important;
+  border: none !important;
+  outline: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 14px rgba(142, 106, 255, 0.52) !important;
+}
+
+/* 横向展开胶囊轨道：仅使用 transform + opacity 做纯 GPU 动画，零重排 */
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-drawer {
+  position: relative;
+  z-index: 1;
+  margin-left: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  background: rgba(20, 20, 30, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(183, 158, 255, 0.34);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+  transform-origin: left center;
+  transform: translate3d(-8px, 0, 0) scaleX(0.86);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.18s ease,
+              visibility 0s linear 0.24s;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-action-dock.is-open .mufy-dock-drawer {
+  transform: translate3d(0, 0, 0) scaleX(1);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.18s ease,
+              visibility 0s linear 0s;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-items {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(236, 238, 248, 0.92);
+  font-family: var(--mufy-font);
+  font-size: var(--mufy-sys-sm, 11px);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-btn.is-danger:hover {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-btn.is-accent {
+  color: #d8cbff;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-btn.is-accent:hover {
+  background: rgba(166, 154, 255, 0.22);
+  color: #f0eaff;
+}
+
+#chat > .mes[is_user="false"]:not(.smallSysMes) .mufy-dock-sep {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* 仅隐藏 AI 楼层散落操作按钮，用户楼层完全不碰 */
+body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes):not([type="welcome_prompt"]) .mes_buttons {
+  display: none !important;
+}
+
+/* AI 楼层换页按钮留足与折叠胶囊的距离 */
+body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes) > .swipe_left {
+  bottom: 10px !important;
+  left: 42px !important;
+}
+body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes) > .swipeRightBlock {
+  position: absolute !important;
+  top: auto !important;
+  bottom: 10px !important;
+  left: auto !important;
+  right: 4px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 4px !important;
+  z-index: 6 !important;
+}
+body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes) > .swipeRightBlock > .swipes-counter {
+  order: 1 !important;
+}
+body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes) > .swipeRightBlock > .swipe_right {
+  order: 2 !important;
+}
+
+
+/* 展开操作条时自动淡出同楼层换页按钮，避免相互遮挡 */
+body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes):has(.mufy-action-dock.is-open) > .swipe_left,
+body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes):has(.mufy-action-dock.is-open) > .swipeRightBlock {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.16s ease;
+}
+
+/* =========================================
+   7. ✦ 思维链 8 种样式
+   ========================================= */
+#chat .mes_reasoning_details {
+  background: transparent !important;
+  border: none !important;
+  margin: 0 0 10px 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+#chat .mes_reasoning_summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#chat .mes_reasoning_summary::-webkit-details-marker {
+  display: none;
+}
+#chat .mes_reasoning_header {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px !important;
+  margin: 0 !important;
+  background: rgba(20, 20, 28, 0.58) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+#chat .mes_reasoning_header_title {
+  font-size: 0 !important;
+}
+#chat .mes_reasoning_header_title::after {
+  content: var(--mufy-cot-title);
+  font-family: var(--mufy-font);
+  font-size: var(--mufy-ui-sm);
+  letter-spacing: 0.04em;
+  color: var(--mufy-cot-color);
+}
+#chat .mes_reasoning_arrow {
+  font-size: 10px !important;
+  color: var(--mufy-cot-color) !important;
+  opacity: 0.75;
+}
+#chat .mes_reasoning {
+  margin: 8px 0 4px 0 !important;
+  padding: 10px 14px !important;
+  background: rgba(14, 14, 22, 0.62) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-left: 2px solid var(--mufy-cot-accent) !important;
+  border-radius: 10px !important;
+  color: var(--mufy-cot-color) !important;
+  font-family: var(--mufy-font) !important;
+  font-size: calc(var(--mufy-font-size) * var(--fontScale, 1) * var(--mufy-cot-scale)) !important;
+  line-height: 1.72 !important;
+}
+body[data-mufy-cot-style="thread"] #chat .mes_reasoning_header {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: none !important;
+  border-bottom: 1px solid var(--mufy-cot-accent) !important;
+  border-radius: 0 !important;
+  padding: 3px 6px !important;
+}
+body[data-mufy-cot-style="thread"] #chat .mes_reasoning {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: none !important;
+  border-left: 1.5px solid var(--mufy-cot-accent) !important;
+  border-radius: 0 !important;
+}
+body[data-mufy-cot-style="log"] #chat .mes_reasoning_header {
+  border-radius: 4px !important;
+  border: none !important;
+  border-left: 3px solid var(--mufy-cot-accent) !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+  padding: 5px 12px !important;
+}
+body[data-mufy-cot-style="divider"] #chat .mes_reasoning_summary {
+  justify-content: center;
+}
+body[data-mufy-cot-style="divider"] #chat .mes_reasoning_header {
+  width: 100%;
+  justify-content: center;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: none !important;
+  padding: 4px 0 !important;
+}
+body[data-mufy-cot-style="divider"] #chat .mes_reasoning_header::before,
+body[data-mufy-cot-style="divider"] #chat .mes_reasoning_header::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--mufy-cot-accent), transparent);
+}
+body[data-mufy-cot-style="card"] #chat .mes_reasoning_header {
+  width: 100%;
+  justify-content: space-between;
+  border-radius: 10px !important;
+  padding: 7px 14px !important;
+  background: rgba(24, 24, 34, 0.76) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+}
+body[data-mufy-cot-style="gradient"] #chat .mes_reasoning_header {
+  width: 100%;
+  justify-content: space-between;
+  border-radius: 10px !important;
+  padding: 6px 14px !important;
+  background: linear-gradient(98deg, rgba(46, 44, 66, 0.72) 0%, rgba(24, 24, 34, 0.44) 55%, transparent 100%) !important;
+  border: none !important;
+}
+body[data-mufy-cot-style="minimal"] #chat .mes_reasoning_header {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: none !important;
+  padding: 2px 0 !important;
+  opacity: 0.76;
+}
+body[data-mufy-cot-style="minimal"] #chat .mes_reasoning {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: none !important;
+  padding: 4px 0 4px 10px !important;
+  border-left: 1px dashed var(--mufy-cot-accent) !important;
+  border-radius: 0 !important;
+}
+body[data-mufy-cot-style="hidden"] #chat .mes_reasoning_details {
+  display: none !important;
+}
+
+/* =========================================
+   8. ✦ 底部输入区
+   ========================================= */
+#form_sheld {
+  flex-shrink: 0;
+  margin: 0 !important;
+  padding: 4px 12px max(10px, env(safe-area-inset-bottom)) !important;
+  background: linear-gradient(to top, rgba(10, 10, 15, 0.84) 0%, rgba(10, 10, 15, 0.3) 70%, transparent 100%) !important;
+  border: none !important;
+}
+#send_form,
+body.no-blur #send_form {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  width: 100% !important;
+  max-width: 780px;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#mufy-api-row .mufy-pill-btn {
+  font-family: var(--mufy-font) !important;
+  font-size: var(--mufy-ui-sm) !important;
+  min-height: 30px !important;
+  height: auto !important;
+  padding: 5px 11px !important;
+  background: linear-gradient(110deg, rgba(34, 34, 46, 0.82), rgba(20, 20, 28, 0.72)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+/* 修复「重说」按钮图标：替换为干净居中矢量循环箭头，不再受字体影响偏移变形 */
+#mufy-regen-pill > span:first-child {
+  display: inline-block !important;
+  width: 13px !important;
+  height: 13px !important;
+  flex: 0 0 13px !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  color: transparent !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eef0f8' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-size: contain !important;
+}
+body.mufy-qr-collapsed #qr--bar {
+  display: none !important;
+}
+#qr--bar {
+  order: 0;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  width: 100% !important;
+  max-height: 132px;
+  overflow-y: auto !important;
+  margin: 0 !important;
+  padding: 8px 10px !important;
+  box-sizing: border-box;
+  background: rgba(20, 20, 28, 0.88) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+#qr--bar .qr--buttons {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#qr--bar :is(.qr--button, .menu_button, button, [role="button"]):not([class*="fa-"]):not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands) {
+  font-family: var(--mufy-font);
+}
+#qr--bar :is(.qr--button, .menu_button, button, [role="button"]) {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  min-height: 30px !important;
+  height: auto !important;
+  padding: 5px 12px !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  background: rgba(255, 255, 255, 0.09) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 999px !important;
+  color: rgba(242, 243, 248, 0.94) !important;
+  font-size: var(--mufy-ui-sm) !important;
+  line-height: 1.2 !important;
+  box-shadow: none !important;
+}
+#send_form #nonQRFormItems {
+  order: 2;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  width: 100% !important;
+  min-height: 46px !important;
+  padding: 4px 7px !important;
+  gap: 5px !important;
+  box-sizing: border-box !important;
+  background: rgba(28, 28, 36, 0.78) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  border: 1px solid var(--mufy-edge) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  transition: border-color 0.2s ease, background-color 0.2s ease, border-radius 0.2s ease;
+}
+body[data-mufy-input-style="wire"] #send_form #nonQRFormItems {
+  background: rgba(14, 14, 20, 0.32) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+body[data-mufy-input-style="solid"] #send_form #nonQRFormItems {
+  background: rgba(22, 22, 28, 0.96) !important;
+  backdrop-filter: none !important;
+}
+body[data-mufy-input-style="gradient"] #send_form #nonQRFormItems {
+  background: linear-gradient(100deg, rgba(46, 44, 66, 0.82) 0%, rgba(24, 24, 34, 0.72) 55%, rgba(18, 18, 26, 0.46) 100%) !important;
+  border: none !important;
+  border-radius: 14px !important;
+}
+body[data-mufy-input-style="pill"] #send_form #nonQRFormItems {
+  border-radius: 999px !important;
+  padding: 4px 10px !important;
+}
+body[data-mufy-input-style="minimal"] #send_form #nonQRFormItems {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.24) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#send_form #nonQRFormItems:focus-within {
+  background: rgba(34, 34, 46, 0.9) !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+#form_sheld,
+#form_sheld:focus-within,
+#send_form,
+#send_form:focus-within,
+#nonQRFormItems,
+#send_textarea,
+#send_textarea:focus,
+#send_textarea:focus-visible,
+#mufy-api-row,
+#mufy-api-row:focus-within {
+  outline: none !important;
+  outline-offset: 0 !important;
+}
+#send_form #nonQRFormItems {
+  border: none !important;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+body[data-mufy-input-style="minimal"] #send_form #nonQRFormItems:focus-within {
+  background: transparent !important;
+  border-bottom-color: rgba(196, 186, 255, 0.65) !important;
+}
+#send_form #leftSendForm,
+#send_form #rightSendForm {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  gap: 4px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  flex: 0 0 auto !important;
+}
+#send_form #leftSendForm > div,
+#send_form #rightSendForm > div {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#send_form #options_button,
+#send_form #extensionsMenuButton {
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 50% !important;
+  color: rgba(230, 232, 240, 0.84) !important;
+  font-size: 15px !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+#send_form :is(#options_button, #extensionsMenuButton):hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+#send_form #send_but,
+#send_form #mes_stop {
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  line-height: 34px !important;
+  text-align: center !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  opacity: 1 !important;
+  filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow: none !important;
+  transition: background-color 0.2s ease, transform 0.14s ease;
+}
+#send_form #mes_stop {
+  background: rgba(255, 255, 255, 0.22) !important;
+  animation: mufyStopPulse 1.8s ease-in-out infinite;
+}
+#send_form #mes_stop::before {
+  content: none !important;
+}
+#send_form #mes_stop i,
+#send_form #mes_stop .fa-solid {
+  font-size: 15px !important;
+  color: #ffffff !important;
+  margin: 0 !important;
+}
+@keyframes mufyStopPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.26); }
+  50% { box-shadow: 0 0 0 5px rgba(255, 255, 255, 0); }
+}
+#send_form #send_textarea {
+  flex: 1 1 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  min-height: 34px !important;
+  padding: 7px 6px !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #f6f6fa !important;
+  font-family: var(--mufy-font) !important;
+  font-size: clamp(13px, calc(var(--mufy-font-size) * var(--fontScale, 1) * 0.84), 15px) !important;
+  line-height: 1.4 !important;
+  box-sizing: border-box !important;
+}
+#send_form #send_textarea::placeholder {
+  color: rgba(196, 198, 212, 0.62) !important;
+  font-size: clamp(12.5px, calc(var(--mufy-font-size) * var(--fontScale, 1) * 0.8), 14px) !important;
+  opacity: 1 !important;
+  font-family: var(--mufy-font) !important;
+}
+#options,
+#extensionsMenu {
+  background: var(--mufy-panel) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 15px !important;
+  padding: 7px !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.68) !important;
+  font-size: var(--mufy-ui-size) !important;
+}
+#options .options-content a,
+#extensionsMenu .list-group-item {
+  font-size: var(--mufy-ui-size) !important;
+  padding: 9px 11px !important;
+  border-radius: 10px !important;
+  color: #eeeef6 !important;
+}
+
+/* =========================================
+   9. ✦ 系统设置 / 预设 / 扩展抽屉（全面紧凑化 + 小巧精致字号 + 实底防透字）
+   ========================================= */
+#top-settings-holder > .drawer > .drawer-content,
+.drawer-content,
+body.no-blur .drawer-content,
+#left-nav-panel,
+#right-nav-panel {
+  z-index: 3060 !important;
+  pointer-events: auto !important;
+  background: #13131a !important;
+  background-color: #13131a !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-top: none !important;
+  border-radius: 0 0 14px 14px !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.78) !important;
+  top: var(--mufy-topbar-h) !important;
+  max-height: calc(100dvh - var(--mufy-topbar-h)) !important;
+  padding: 8px 10px 14px !important;
+  font-size: var(--mufy-sys-size) !important;
+  line-height: 1.4 !important;
+}
+
+dialog.popup,
+#dialogue_popup,
+#select_chat_popup,
+#character_popup,
+#world_popup,
+.popup:not(.transparent_dialogue_popup),
+.select2-dropdown,
+.popper-modal,
+.extensions_info {
+  z-index: 3150 !important;
+  background: #15151d !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 16px 46px rgba(0, 0, 0, 0.76) !important;
+  color: var(--mufy-ink) !important;
+  font-size: var(--mufy-sys-size) !important;
+  line-height: 1.42 !important;
+}
+
+/* 抽屉内所有标题、分组栏、折叠头：紧凑纤细、不臃肿 */
+.drawer-content :is(.inline-drawer-header, .standoutHeader, h4.title_restorable),
+#user-settings-block h4,
+#extensions_settings .inline-drawer-header {
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  margin: 3px 0 !important;
+  min-height: 32px !important;
+  color: #ececf4 !important;
+  font-size: var(--mufy-sys-size) !important;
+  line-height: 1.32 !important;
+  box-shadow: none !important;
+}
+
+.drawer-content :is(h3, h4, .title_restorable) {
+  font-size: var(--mufy-sys-lg) !important;
+  margin: 4px 0 !important;
+}
+
+.drawer-content .inline-drawer {
+  margin: 2px 0 !important;
+}
+
+.drawer-content .inline-drawer-content {
+  padding: 5px 4px 6px !important;
+}
+
+.drawer-content :is(.range-block, .checkbox_label, .flex-container) {
+  gap: 5px;
+}
+
+.drawer-content .range-block {
+  margin-bottom: 4px !important;
+  padding: 2px 0 !important;
+}
+
+.drawer-content :is(label, span, small, p, div):not([class*="fa-"]):not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands) {
+  line-height: 1.38;
+}
+
+.drawer-content small,
+.drawer-content .notes,
+.drawer-content .range-block-counter {
+  font-size: var(--mufy-sys-sm) !important;
+}
+
+/* 输入框、下拉框紧凑化 */
+.drawer-content :is(.text_pole, select, textarea, input[type="text"], input[type="number"], input[type="search"]) {
+  background: rgba(255, 255, 255, 0.055) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 8px !important;
+  padding: 5px 8px !important;
+  min-height: 30px !important;
+  color: #f2f2f8 !important;
+  font-size: var(--mufy-sys-size) !important;
+  line-height: 1.35 !important;
+  box-shadow: none !important;
+}
+.drawer-content select option {
+  background: #1b1b24 !important;
+  color: #f0f0f6 !important;
+}
+
+/* 按钮紧凑化（绝不强改 font-family，完整保留全部 FontAwesome 图标） */
+.menu_button,
+.drawer-content button {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 8px !important;
+  padding: 4px 8px !important;
+  min-height: 28px !important;
+  color: #eef0f8 !important;
+  font-size: var(--mufy-sys-size) !important;
+  line-height: 1.25 !important;
+  box-shadow: none !important;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.menu_button:hover,
+.drawer-content button:hover {
+  background: rgba(168, 156, 255, 0.2) !important;
+  border-color: rgba(186, 176, 255, 0.36) !important;
+}
+#delete_button,
+#persona_delete_button,
+#world_popup_delete,
+#qr--set-delete,
+#dialogue_del_mes_ok,
+.redWarningBG {
+  background: rgba(195, 48, 58, 0.36) !important;
+  border-color: rgba(235, 90, 98, 0.46) !important;
+  color: #ffd6d9 !important;
+}
+
+/* 预设提示词管理列表（仅修饰原生条目，绝不给第三方分组插件内部元素套框） */
+#completion_prompt_manager {
+  font-size: var(--mufy-sys-size) !important;
+  line-height: 1.32 !important;
+}
+
+#completion_prompt_manager #completion_prompt_manager_list {
+  padding: 2px 0 !important;
+}
+
+#completion_prompt_manager #completion_prompt_manager_list li.completion_prompt_manager_prompt {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 8px !important;
+  margin-bottom: 4px !important;
+  padding: 5px 9px !important;
+  font-size: var(--mufy-sys-size) !important;
+  line-height: 1.32 !important;
+}
+
+#completion_prompt_manager #completion_prompt_manager_list li.completion_prompt_manager_prompt a,
+#completion_prompt_manager #completion_prompt_manager_list li.completion_prompt_manager_prompt span:not([class*="fa-"]):not(.fa),
+#completion_prompt_manager .completion_prompt_manager_prompt_name {
+  font-size: var(--mufy-sys-size) !important;
+  line-height: 1.32 !important;
+}
+
+#completion_prompt_manager .completion_prompt_manager_prompt_tokens {
+  font-size: var(--mufy-sys-sm) !important;
+  opacity: 0.74;
+}
+
+/* 抽屉内横线更轻巧 */
+.drawer-content hr {
+  margin: 6px 0 !important;
+  opacity: 0.25 !important;
+}
+
+/* =========================================
+   10. ✦ 首页美化（对齐参考「最近会话」：紧凑轻薄卡片 + 圆形头像 + 单行预览）
+   ========================================= */
+#chat > .welcomePanel {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  margin: 2px auto 0;
+  padding: 4px 6px 20px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  font-size: var(--mufy-sys-size) !important;
+}
+
+#chat > .welcomePanel .welcomeHeader {
+  padding: 6px 2px 6px !important;
+  margin-bottom: 4px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+#chat > .welcomePanel .welcomeHeaderVersionDisplay {
+  font-size: clamp(13px, calc(var(--mufy-font-size) * 0.86 * var(--fontScale, 1)), 16px) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+  color: rgba(240, 240, 248, 0.92) !important;
+  text-shadow: none;
+}
+
+/* 「最近的聊天」栏头：轻巧紧凑 + 紫罗兰下划线 */
+#chat > .welcomePanel .recentChatsHeader,
+#chat > .welcomePanel .welcomeRecentChatsHeader {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px 2px 6px !important;
+  margin-bottom: 6px !important;
+}
+
+#chat > .welcomePanel .recentChatsHeader h3,
+#chat > .welcomePanel .welcomeRecentChatsTitle,
+#chat > .welcomePanel .recentChatsTitle {
+  position: relative;
+  display: inline-block;
+  font-size: var(--mufy-ui-lg) !important;
+  font-weight: 600 !important;
+  color: #b79eff !important;
+  padding-bottom: 5px !important;
+  margin: 0 !important;
+}
+
+#chat > .welcomePanel .recentChatsHeader h3::after,
+#chat > .welcomePanel .welcomeRecentChatsTitle::after,
+#chat > .welcomePanel .recentChatsTitle::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #9d7eff, #7d62e8);
+}
+
+#chat > .welcomePanel .recentChatList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px !important;
+}
+
+/* 核心：首页超紧凑圆角暗灰横卡（对齐参考图比例，单行预览不撑高） */
+#chat > .welcomePanel .recentChatList .recentChat {
+  position: relative !important;
+  overflow: hidden !important;
+  padding: 10px 12px !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+  gap: 10px !important;
+  align-items: center !important;
+  border: none !important;
+  border-radius: 12px !important;
+  background: rgba(38, 37, 46, 0.88) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+  transition: background 0.16s ease, transform 0.14s ease !important;
+}
+
+#chat > .welcomePanel .recentChatList .recentChat::before,
+#chat > .welcomePanel .recentChatList .recentChat::after {
+  content: none !important;
+  display: none !important;
+}
+
+#chat > .welcomePanel .recentChatList .recentChat:hover,
+#chat > .welcomePanel .recentChatList .recentChat:active {
+  background: rgba(48, 46, 59, 0.94) !important;
+  transform: translateY(-1px);
+}
+
+/* 左侧圆形头像：紧凑 44px */
+#chat > .welcomePanel .recentChatList .recentChat .avatar {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  flex: 0 0 44px !important;
+  border-radius: 50% !important;
+  border: none !important;
+  overflow: hidden !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32) !important;
+}
+
+#chat > .welcomePanel .recentChatList .recentChat .avatar img,
+#chat > .welcomePanel .recentChatList .recentChat > img {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 50% !important;
+  border: none !important;
+  object-fit: cover !important;
+}
+
+/* 右侧文本列紧凑排版 */
+#chat > .welcomePanel .recentChatList .recentChat .chatName,
+#chat > .welcomePanel .recentChatList .recentChat .characterName {
+  font-size: clamp(13px, calc(var(--mufy-font-size) * 0.86 * var(--fontScale, 1)), 15px) !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  color: #f6f6fc !important;
+}
+
+/* 消息预览强制精致单行省略（对齐参考图整洁感） */
+#chat > .welcomePanel .recentChatList .recentChat .chatMessage,
+#chat > .welcomePanel .recentChatList .recentChat .mesPreview,
+#chat > .welcomePanel .recentChatList .recentChat .recentChatMessage {
+  display: -webkit-box !important;
+  -webkit-line-clamp: 1 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: var(--mufy-sys-size) !important;
+  line-height: 1.38 !important;
+  color: rgba(186, 188, 202, 0.82) !important;
+  margin-top: 3px !important;
+}
+
+#chat > .welcomePanel .recentChatList .recentChat .chatDate,
+#chat > .welcomePanel .recentChatList .recentChat .chatStats,
+#chat > .welcomePanel .recentChatList .recentChat small {
+  font-size: var(--mufy-sys-sm) !important;
+  line-height: 1.2 !important;
+  color: rgba(154, 156, 174, 0.72) !important;
+}
+
+/* 卡片内置顶/编辑/删除按钮：超轻量无底框 */
+#chat > .welcomePanel .recentChatList .recentChat :is(button, .menu_button, .recentChatButton) {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px 4px !important;
+  min-width: 22px !important;
+  min-height: 22px !important;
+  border-radius: 6px !important;
+  color: rgba(184, 186, 204, 0.6) !important;
+  font-size: 11px !important;
+}
+
+#chat > .welcomePanel .recentChatList .recentChat :is(button, .menu_button, .recentChatButton):hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}
+
+/* 首页顶部/底部功能按钮紧凑胶囊 */
+#chat > .welcomePanel > :not(.recentChatList) :is(button, .menu_button, .welcomeButton, a.menu_button),
+#chat > .welcomePanel .welcomeButtons :is(button, .menu_button, .welcomeButton, a.menu_button) {
+  font-size: var(--mufy-sys-sm) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 999px !important;
+  background: rgba(38, 37, 48, 0.76) !important;
+  color: rgba(232, 234, 244, 0.9) !important;
+  padding: 4px 10px !important;
+  min-height: 26px !important;
+  box-shadow: none !important;
+}
+
+#chat > .welcomePanel > :not(.recentChatList) :is(button, .menu_button, .welcomeButton, a.menu_button):hover,
+#chat > .welcomePanel .welcomeButtons :is(button, .menu_button, .welcomeButton, a.menu_button):hover {
+  background: rgba(138, 118, 236, 0.28) !important;
+  border-color: rgba(184, 168, 255, 0.36) !important;
+  color: #ffffff !important;
+}
+
+/* 首页底部提示文案缩小并紧凑，避免喧宾夺主 */
+#chat > .welcomePanel p,
+#chat > .welcomePanel .welcomeTip {
+  font-size: var(--mufy-sys-sm) !important;
+  line-height: 1.5 !important;
+  margin: 6px 0 !important;
+  color: rgba(196, 198, 214, 0.68) !important;
+}
+
+body #toast-container > .toast {
+  background: linear-gradient(105deg, rgba(32, 32, 44, 0.96), rgba(20, 20, 28, 0.94)) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: none !important;
+  border-radius: 12px !important;
+  color: #eef0f8 !important;
+  font-family: var(--mufy-font) !important;
+  font-size: var(--mufy-sys-size) !important;
+  width: 320px !important;
+  max-width: calc(100vw - 24px);
+}
+
+/* =========================================
+   11. ✦ 样式面板最高层级保护 & 移动端精调
+   ========================================= */
+#mufy-studio-panel,
+#mufy-api-popover {
+  z-index: 2147483000 !important;
+  font-family: var(--mufy-font) !important;
+  font-size: var(--mufy-ui-size) !important;
+}
+#mufy-studio-panel.open,
+#mufy-api-popover.open {
+  display: flex !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+#mufy-studio-panel .mufy-studio-title {
+  font-size: var(--mufy-ui-lg) !important;
+}
+#mufy-studio-panel .mufy-tab-btn,
+#mufy-api-popover .mufy-tab-btn {
+  font-size: var(--mufy-ui-sm) !important;
+  min-height: 34px !important;
+}
+#mufy-studio-panel .mufy-chip,
+#mufy-studio-panel .mufy-mini-btn,
+#mufy-api-popover .mufy-pop-item {
+  font-size: var(--mufy-ui-size) !important;
+  color: #f2f2fa !important;
+}
+
+@media (max-width: 1000px) {
+  #top-settings-holder > .drawer > .drawer-content {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    left: 0 !important;
+    right: 0 !important;
+    margin-inline: 0 !important;
+    border-radius: 0 0 16px 16px !important;
+  }
+}
+
+@media (max-width: 600px) {
+  #top-settings-holder {
+    padding: 0 4px !important;
+  }
+  #top-settings-holder .drawer-icon {
+    width: 30px;
+    height: 30px;
+  }
+  #form_sheld {
+    padding: 4px 10px max(10px, env(safe-area-inset-bottom)) !important;
+  }
+  #send_form #send_textarea {
+    font-size: clamp(13.5px, calc(var(--mufy-font-size) * var(--fontScale, 1) * 0.85), 15px) !important;
+  }
+  #mufy-api-row {
+    gap: 5px !important;
+  }
+  #mufy-api-row .mufy-pill-btn {
+    padding: 5px 9px !important;
+  }
+  #chat > .mes[is_user="true"]:not(.smallSysMes) .mes_text {
+    max-width: 88%;
+  }
+
+  #mufy-studio-panel {
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    transform: none !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    max-height: 50dvh !important;
+    border-radius: 20px 20px 0 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: none !important;
+    padding-bottom: env(safe-area-inset-bottom) !important;
+    background: rgba(16, 16, 23, 0.95) !important;
+    box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.68) !important;
+  }
+  #mufy-studio-panel.mufy-studio-tall {
+    max-height: 76dvh !important;
+  }
+  #mufy-studio-panel.mufy-peeking {
+    opacity: 0.24 !important;
+  }
+  #mufy-studio-panel .mufy-input,
+  #mufy-studio-panel .mufy-select,
+  #mufy-api-popover .mufy-input,
+  #mufy-api-popover .mufy-select {
+    font-size: 16px !important;
+  }
+  #mufy-api-popover {
+    left: 10px !important;
+    right: 10px !important;
+    width: auto !important;
+    max-height: 56dvh !important;
+    padding: 12px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  #mufy-api-row .mufy-pill-btn {
+    padding: 4px 8px !important;
+  }
+  #mufy-studio-panel .mufy-chip-grid.cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+/* =========================================================================
+   ✦ LENS OS 插件前端重构扩展层 (v2.3.0)
+   所有 --lens-* 变量均可通过「✦ 透镜工坊 → ④ 插件美化」或自定义 CSS 覆盖
+   ========================================================================= */
+:root {
+  --lens-bg: #13131a;
+  --lens-bg-elev: #1c1b25;
+  --lens-bg-deep: #0b0b10;
+  --lens-card: rgba(38, 37, 48, 0.86);
+  --lens-card-hover: rgba(50, 48, 63, 0.94);
+  --lens-pill: rgba(255, 255, 255, 0.06);
+  --lens-edge: rgba(255, 255, 255, 0.1);
+  --lens-edge-strong: rgba(255, 255, 255, 0.18);
+  --lens-ink: #f4f4fa;
+  --lens-muted: rgba(190, 192, 212, 0.8);
+  --lens-dim: rgba(154, 156, 178, 0.66);
+  --lens-accent: #8668eb;
+  --lens-accent-hi: #b79eff;
+  --lens-accent-soft: rgba(134, 104, 235, 0.22);
+  --lens-radius: 14px;
+  --lens-blur: 14px;
+  --lens-font: var(--mufy-font, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif);
+}
+
+/* ① 酒馆菜单自选：隐藏与置顶支持 */
+#options .options-content,
+#extensionsMenu {
+  display: flex;
+  flex-direction: column;
+}
+[data-lens-menu-hidden="1"] {
+  display: none !important;
+}
+[data-lens-menu-pinned="1"] {
+  order: -10 !important;
+}
+.lens-menu-cfg-bar {
+  order: -30 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 6px 8px 8px !important;
+  margin-bottom: 4px !important;
+  border-bottom: 1px solid var(--lens-edge, rgba(255,255,255,0.1)) !important;
+  font-family: var(--lens-font) !important;
+}
+.lens-menu-cfg-title {
+  font-size: 11.5px !important;
+  color: var(--lens-dim, rgba(164,166,188,0.75)) !important;
+  white-space: nowrap;
+}
+.lens-menu-cfg-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 3px 9px !important;
+  min-height: 24px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(183, 158, 255, 0.36) !important;
+  background: var(--lens-accent-soft, rgba(134, 104, 235, 0.2)) !important;
+  color: #e4dcff !important;
+  font-size: 11px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+.lens-menu-cfg-btn:hover {
+  background: rgba(134, 104, 235, 0.36) !important;
+  color: #ffffff !important;
+}
+#lens-workshop-ext-btn {
+  order: -20 !important;
+  align-items: center !important;
+  gap: 10px !important;
+  background: rgba(134, 104, 235, 0.14) !important;
+  border: 1px solid rgba(183, 158, 255, 0.24) !important;
+  margin-bottom: 4px !important;
+}
+
+/* 首页角色卡中心：始终保留酒馆原生顶部 9 图标栏与原背景 */
+body.lens-home-mounted #chat > .welcomePanel {
+  max-width: 820px !important;
+  padding: 6px 10px 28px !important;
+}
+body.lens-home-mounted #chat > .welcomePanel .lens-welcome-hidden,
+body.lens-home-mounted #chat > .welcomePanel .welcomeHeader,
+body.lens-home-mounted #chat > .welcomePanel .recentChatsHeader,
+body.lens-home-mounted #chat > .welcomePanel .welcomeRecentChatsHeader,
+body.lens-home-mounted #chat > .welcomePanel .welcomeButtons,
+body.lens-home-mounted #chat > .welcomePanel .welcomeAssistant,
+body.lens-home-mounted #chat > .welcomePanel .welcomePrompt,
+body.lens-home-mounted #chat > .welcomePanel .welcomeTip,
+body.lens-home-mounted #chat > .mes[type="welcome_prompt"] {
+  display: none !important;
+}
+
+/* 首页顶部栏（酒馆原生顶栏下方）：左侧品牌与版本，右侧卡库与工坊 */
+#lens-home-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 4px 2px 6px !important;
+  font-family: var(--lens-font) !important;
+}
+.lens-home-brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.lens-home-logo {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+}
+.lens-home-ver {
+  font-size: 10.5px;
+  color: rgba(196, 198, 220, 0.65);
+  font-variant-numeric: tabular-nums;
+}
+.lens-home-head-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+#chat > .welcomePanel #lens-home-head button.lens-head-pill {
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--lens-edge, rgba(255,255,255,0.14)) !important;
+  background: rgba(24, 24, 34, 0.72) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  color: var(--lens-ink, #f4f4fa) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+#chat > .welcomePanel #lens-home-head button.lens-head-pill.accent {
+  background: var(--lens-accent-soft, rgba(134,104,235,0.24)) !important;
+  border-color: rgba(183, 158, 255, 0.42) !important;
+  color: #e8e0ff !important;
+}
+#chat > .welcomePanel #lens-home-head button.lens-head-pill:hover {
+  background: rgba(134, 104, 235, 0.36) !important;
+  color: #ffffff !important;
+}
+
+/* 首页单行四等分主标签栏（360px 窄屏无横向滚动，一行完整放下） */
+#lens-home-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  align-items: center !important;
+  border-bottom: 1px solid var(--lens-edge, rgba(255,255,255,0.1)) !important;
+  margin-bottom: 10px !important;
+  font-family: var(--lens-font) !important;
+}
+#chat > .welcomePanel #lens-home-tabs button.lens-htab {
+  position: relative !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 8px 2px 10px !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+  color: rgba(196, 198, 218, 0.72) !important;
+  font-family: var(--lens-font) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  cursor: pointer !important;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.55);
+}
+#chat > .welcomePanel #lens-home-tabs button.lens-htab.active {
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+#chat > .welcomePanel #lens-home-tabs button.lens-htab.active::after {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--lens-accent-hi, #b79eff), var(--lens-accent, #8668eb));
+}
+.lens-htab-cnt {
+  font-size: 10.5px;
+  opacity: 0.72;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 390px) {
+  #chat > .welcomePanel #lens-home-tabs button.lens-htab {
+    font-size: 12px !important;
+  }
+  .lens-htab-cnt {
+    font-size: 9.5px;
+  }
+}
+
+/* 切换非「最近会话」时隐藏酒馆原生最近会话列表 */
+#chat > .welcomePanel.lens-hide-recent .recentChatList,
+#chat > .welcomePanel.lens-hide-recent .lens-recent-more-btn,
+#chat > .welcomePanel.lens-hide-recent .showAllRecentChats,
+#chat > .welcomePanel.lens-hide-recent .recentChatsToggle,
+#chat > .welcomePanel.lens-hide-recent .showMoreChatsButton {
+  display: none !important;
+}
+
+/* 首页角色卡 & 收藏列表内容容器 */
+#lens-home-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 12px;
+  font-family: var(--lens-font);
+}
+#lens-home-body[hidden] {
+  display: none !important;
+}
+
+/* 角色卡搜索栏 + 导入 */
+.lens-chars-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lens-chars-search-box {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(24, 24, 34, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--lens-edge, rgba(255,255,255,0.12));
+}
+.lens-chars-search-box:focus-within {
+  border-color: rgba(183, 158, 255, 0.55);
+}
+#chat > .welcomePanel #lens-home-body input.lens-chars-search-inp {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  color: #f6f6fc !important;
+  font-size: 13px !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-import-pill {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 13px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(183, 158, 255, 0.44) !important;
+  background: var(--lens-accent-soft, rgba(134,104,235,0.24)) !important;
+  color: #ece6ff !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-import-pill:hover {
+  background: rgba(134, 104, 235, 0.4) !important;
+  color: #ffffff !important;
+}
+
+/* 分类逻辑行：全部角色 / 按作者（与标签严格分离）+ 右侧排序 */
+.lens-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lens-mode-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(24, 24, 34, 0.78);
+  border: 1px solid var(--lens-edge, rgba(255,255,255,0.1));
+  gap: 3px;
+}
+#chat > .welcomePanel #lens-home-body button.lens-mode-btn {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--lens-muted, rgba(190,192,212,0.8)) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-mode-btn.active {
+  background: var(--lens-accent, #8668eb) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+#chat > .welcomePanel #lens-home-body select.lens-sort-sel {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 24px 0 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--lens-edge, rgba(255,255,255,0.12)) !important;
+  background: rgba(24, 24, 34, 0.78) !important;
+  color: #f0f0fa !important;
+  font-size: 11.5px !important;
+  outline: none !important;
+  cursor: pointer !important;
+}
+
+/* 标签筛选行（仅「全部角色」显示，左对齐，不裁切） */
+.lens-tags-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 1px 0 2px;
+}
+.lens-tags-row::-webkit-scrollbar { display: none; }
+.lens-tags-row.expanded {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+#chat > .welcomePanel #lens-home-body button.lens-tag-chip {
+  flex: 0 0 auto !important;
+  height: 27px !important;
+  min-height: 27px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--lens-edge, rgba(255,255,255,0.1)) !important;
+  background: rgba(28, 27, 38, 0.78) !important;
+  color: rgba(220, 222, 238, 0.86) !important;
+  font-size: 11.5px !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-tag-chip.active {
+  background: var(--lens-accent, #8668eb) !important;
+  border-color: rgba(183, 158, 255, 0.7) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-tag-more {
+  flex: 0 0 auto !important;
+  height: 27px !important;
+  min-height: 27px !important;
+  padding: 0 8px !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--lens-accent-hi, #b79eff) !important;
+  font-size: 11.5px !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+
+/* 双列（桌面三列）角色立绘卡片网格 */
+.lens-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 640px) {
+  .lens-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+.lens-char-card {
+  position: relative;
+  aspect-ratio: 3 / 4.15;
+  border-radius: var(--lens-radius, 14px);
+  overflow: hidden;
+  background: #22212e;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+  transition: transform 0.16s ease;
+}
+.lens-char-card:active { transform: scale(0.985); }
+.lens-char-pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  display: block;
+}
+.lens-char-creator {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  max-width: calc(100% - 46px);
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(14, 14, 20, 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(244, 245, 252, 0.92);
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#chat > .welcomePanel #lens-home-body button.lens-char-star {
+  position: absolute !important;
+  top: 7px !important;
+  right: 7px !important;
+  z-index: 3 !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: none !important;
+  background: rgba(14, 14, 20, 0.52) !important;
+  backdrop-filter: blur(6px) !important;
+  color: rgba(242, 243, 252, 0.88) !important;
+  display: grid !important;
+  place-items: center !important;
+  cursor: pointer !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-char-star.on {
+  color: var(--lens-accent-hi, #c4b0ff) !important;
+  background: rgba(26, 22, 44, 0.78) !important;
+}
+.lens-char-star svg { width: 14px; height: 14px; pointer-events: none; }
+.lens-char-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 34px 10px 9px;
+  background: linear-gradient(to bottom, rgba(12,12,18,0) 0%, rgba(12,12,18,0.65) 40%, rgba(12,12,18,0.94) 84%, rgba(12,12,18,0.98) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lens-char-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lens-char-tags {
+  font-size: 10.5px;
+  color: rgba(218, 220, 236, 0.84);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lens-char-desc {
+  font-size: 11px;
+  color: rgba(188, 190, 208, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 按作者视图列表 */
+.lens-creator-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lens-creator-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: var(--lens-radius, 14px);
+  background: var(--lens-card, rgba(38, 37, 48, 0.86));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--lens-edge, rgba(255,255,255,0.08));
+  cursor: pointer;
+}
+.lens-creator-row:hover {
+  background: var(--lens-card-hover, rgba(50, 48, 63, 0.94));
+}
+.lens-creator-av {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: rgba(255,255,255,0.08);
+}
+.lens-creator-info { flex: 1 1 0; min-width: 0; }
+.lens-creator-name { font-size: 14px; font-weight: 600; color: #ffffff; }
+.lens-creator-works { font-size: 11.5px; color: var(--lens-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.lens-creator-cnt {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--lens-accent-soft, rgba(134,104,235,0.22));
+  color: #dfd4ff;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.lens-creator-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: var(--lens-accent-soft, rgba(134,104,235,0.2));
+  border: 1px solid rgba(183,158,255,0.36);
+  font-size: 12px;
+  color: #ece6ff;
+}
+
+/* 收藏页工具条与卡片 */
+.lens-fav-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lens-fav-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--lens-card, rgba(38, 37, 46, 0.88));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+.lens-fav-card.pinned {
+  background: linear-gradient(100deg, rgba(64, 56, 92, 0.66) 0%, rgba(38, 37, 48, 0.9) 62%);
+  box-shadow: inset 2.5px 0 0 var(--lens-accent-hi, #b79eff), 0 2px 8px rgba(0,0,0,0.22);
+}
+.lens-fav-card.sorting { cursor: default; }
+.lens-card-av {
+  width: 44px; height: 44px; min-width: 44px; flex: 0 0 44px;
+  border-radius: 50%; object-fit: cover; background: rgba(255,255,255,0.08);
+}
+.lens-card-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lens-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.lens-card-title-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 0 1 auto; }
+.lens-pin-tag {
+  flex: 0 0 auto; font-size: 9.5px; padding: 1px 5px; border-radius: 5px;
+  background: var(--lens-accent-soft); color: #dfd4ff; font-weight: 500;
+}
+.lens-card-title { font-size: 14px; font-weight: 600; color: #f6f6fc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lens-card-right { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; margin-left: auto; }
+.lens-card-meta { font-size: 11px; color: var(--lens-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; margin-right: 3px; }
+.lens-card-sub { font-size: 12px; color: var(--lens-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#chat > .welcomePanel #lens-home-body button.lens-card-btn,
+#chat > .welcomePanel .recentChatList .recentChat button.lens-chat-star-btn {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  border-radius: 7px !important;
+  color: rgba(186, 188, 208, 0.58) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-card-btn.on,
+#chat > .welcomePanel .recentChatList .recentChat button.lens-chat-star-btn.starred {
+  color: var(--lens-accent-hi, #b79eff) !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-card-btn svg,
+#chat > .welcomePanel .recentChatList .recentChat button.lens-chat-star-btn svg {
+  width: 14px; height: 14px; pointer-events: none;
+}
+.lens-fav-empty {
+  padding: 28px 14px;
+  text-align: center;
+  border-radius: 12px;
+  background: rgba(30, 29, 40, 0.65);
+  color: var(--lens-muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.lens-fav-empty small { display: block; margin-top: 4px; font-size: 11px; color: var(--lens-dim); }
