@@ -2034,7 +2034,7 @@ body #toast-container > .toast {
   }
 }
 /* =========================================================================
-   ✦ LENS OS 插件前端重构扩展层 (v2.4.0)
+   ✦ LENS OS 插件前端重构扩展层 (v2.5.0)
    所有 --lens-* 变量均可通过「✦ 透镜工坊 → 06 插件美化」或自定义 CSS 覆盖
    ========================================================================= */
 :root {
@@ -2923,4 +2923,68 @@ body:has(#chat > .welcomePanel) #chat > .welcomePanel {
 #chat > .welcomePanel #lens-home-body button.lens-pager-btn:disabled {
   opacity: 0.35 !important;
   cursor: not-allowed !important;
+}
+
+/* =========================================================================
+   ✦ v2.5.0 左下角 ≡ 对话选项 & 🪄 扩展魔棒菜单 紧凑化精调
+   ========================================================================= */
+#options,
+#extensionsMenu {
+  padding: 5px !important;
+  border-radius: 13px !important;
+  gap: 2px !important;
+  max-height: min(64dvh, 460px) !important;
+  overflow-y: auto !important;
+}
+#options .options-content {
+  gap: 1px !important;
+}
+#options .options-content hr,
+#extensionsMenu hr {
+  margin: 3px 4px !important;
+  opacity: 0.16 !important;
+}
+#options .options-content a,
+#options .options-content > div:not(.lens-menu-cfg-bar),
+#extensionsMenu .list-group-item {
+  font-size: clamp(11.5px, calc(var(--mufy-font-size, 15px) * 0.74 * var(--fontScale, 1)), 13px) !important;
+  line-height: 1.25 !important;
+  padding: 6px 9px !important;
+  min-height: 30px !important;
+  border-radius: 8px !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+}
+#options .options-content a i,
+#options .options-content a .fa-solid,
+#extensionsMenu .list-group-item i,
+#extensionsMenu .list-group-item .fa-solid,
+#extensionsMenu .list-group-item .fa-fw {
+  font-size: 13px !important;
+  width: 17px !important;
+  text-align: center !important;
+  flex-shrink: 0 !important;
+}
+.lens-menu-cfg-bar {
+  padding: 3px 5px 5px !important;
+  margin-bottom: 2px !important;
+  min-height: 24px !important;
+  gap: 6px !important;
+}
+.lens-menu-cfg-title {
+  font-size: 11px !important;
+}
+.lens-menu-cfg-btn {
+  padding: 2px 8px !important;
+  min-height: 22px !important;
+  font-size: 10.5px !important;
+}
+#lens-workshop-ext-btn {
+  padding: 6px 9px !important;
+  min-height: 31px !important;
+  margin-bottom: 2px !important;
+  border-radius: 9px !important;
+  gap: 8px !important;
 }

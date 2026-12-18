@@ -1,8 +1,8 @@
 /* =========================================================================
- * 透镜前端重构插件 (Lens OS) v2.4.1 — SillyTavern 原生扩展插件入口
+ * 透镜前端重构插件 (Lens OS) v2.5.0 — SillyTavern 原生扩展插件入口
  * 整合：沉浸暗幕主题 + 透镜全局脚本 + 原版 ☰ 中控台 + 楼层折叠胶囊 + 纯净首页角色卡中心（自定义行列布局）
  * 工坊 01~07：
- *   01 新手 & Mufy 玩家上手指南 · 02 提示词透视与 AI 原始回复 · 03 便捷智能导入
+ *   01 新手 & 平台迁移保姆指南 · 02 提示词透视与 AI 原始回复 · 03 便捷智能导入
  *   04 克克卡库 v4.1.6 深度联动 · 05 酒馆菜单自选 · 06 插件美化与 AI 文档 · 07 版本更新与推送中心
  * ========================================================================= */
 import {
@@ -43,9 +43,9 @@ function mountExtensionsSettingsCard(openWorkshop) {
       </p>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
         <button type="button" class="menu_button" id="lens-ext-open-ws">✦ 打开透镜工坊</button>
-        <button type="button" class="menu_button" id="lens-ext-open-guide">📖 新手 & Mufy指南</button>
+        <button type="button" class="menu_button" id="lens-ext-open-guide">📖 新手与迁移指南</button>
         <button type="button" class="menu_button" id="lens-ext-open-theme">🎨 插件皮肤与AI文档</button>
-        <button type="button" class="menu_button" id="lens-ext-open-imp">📥 便捷智能导入</button>
+        <button type="button" class="menu_button" id="lens-ext-open-imp">📥 智能导入 & 内置预设</button>
         <button type="button" class="menu_button" id="lens-ext-open-kaku">🗂️ 克克卡库联动</button>
         <button type="button" class="menu_button" id="lens-ext-open-upd">🚀 检查更新</button>
       </div>
