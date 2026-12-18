@@ -305,7 +305,7 @@ const PAGE_META = {
   kaku: { title: '04 · 克克卡库 v4.1.6 联动', sub: '链接互通直推 / 备份导出包解析 / WebDAV 云同步' },
   menus: { title: '05 · 酒馆菜单自选', sub: '自由显示、隐藏或置顶 ≡ 与 🪄 菜单项' },
   theme: { title: '06 · 插件美化 & AI 开发文档', sub: '5 套内置皮肤、自定义 CSS 注入与 THEME_GUIDE.md' },
-  updates: { title: '07 · 版本更新与推送中心', sub: '自动检测 GitHub 新版本、首页更新推送与更新日志' },
+  updates: { title: '07 · 版本更新与一键升级', sub: '自动检测新版本、原地一键更新与更新日志' },
 };
 
 export function initWorkshop(modules) {
@@ -367,7 +367,7 @@ export function initWorkshop(modules) {
     const body = shadow.querySelector('#ws-body');
     if (currentPage === 'home') {
       const turnCnt = modules.promptInspector ? modules.promptInspector.getHistory().length : 0;
-      const updSt = modules.updateChecker ? modules.updateChecker.getState() : { currentVersion: '2.5.0', hasUpdate: false, latestVersion: '' };
+      const updSt = modules.updateChecker ? modules.updateChecker.getState() : { currentVersion: '2.5.1', hasUpdate: false, latestVersion: '' };
       body.innerHTML = `
         <div class="ws-grid">
           <button type="button" class="ws-tile wide" data-go="guide" style="background:linear-gradient(105deg,var(--acc-soft),var(--card));border-color:rgba(183,158,255,0.4);">
@@ -413,7 +413,7 @@ export function initWorkshop(modules) {
           <button type="button" class="ws-tile wide" data-go="updates">
             <div>
               <div class="ws-tile-name">🚀 07 · 版本更新与推送中心 ${updSt.hasUpdate ? `<span class="ws-badge" style="margin-left:6px;color:#fecdd3;border-color:rgba(244,63,94,0.5);background:rgba(244,63,94,0.22);">NEW v${escHtml(updSt.latestVersion)}</span>` : ''}</div>
-              <div class="ws-tile-desc" style="margin-top:3px;">当前 v${escHtml(updSt.currentVersion)} · 绑定 GitHub 仓库自动推送新版本提醒与更新日志</div>
+              <div class="ws-tile-desc" style="margin-top:3px;">当前 v${escHtml(updSt.currentVersion)} · 一键在线检测并拉取最新更新，查看完整更新日志</div>
             </div>
             <span style="font-size:18px;color:var(--acc-hi);">›</span>
           </button>

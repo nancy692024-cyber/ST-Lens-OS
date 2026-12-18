@@ -1,4 +1,4 @@
-/* Lens OS Module: 07 版本更新检测、更新推送横幅与更新日志中心 */
+/* Lens OS Module: 07 版本更新检测、首页推送横幅与一键更新中心 */
 import {
   getHostWindow,
   getRequestHeaders,
@@ -6,33 +6,46 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.5.0';
+export const CURRENT_VERSION = '2.5.1';
+export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
+export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
+export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
 
-const STORAGE_KEY = 'lens_os_update_prefs_v1';
-const CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 小时冷却
+const STORAGE_KEY = 'lens_os_update_prefs_v2';
+const CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 小时自动检测冷却
 
 export const CHANGELOG = [
+  {
+    version: '2.5.1',
+    date: '2026-12-18',
+    title: '真正一键更新 · 扩展抽屉界面重绘 · 固定官方仓库',
+    items: [
+      '固定官方更新源为 ST-Lens-OS，移除面向开发者的仓库配置表单，更新界面更清爽。',
+      '升级「⚡ 一键更新」：自动识别插件实际安装目录与作用域，直接调用酒馆更新接口原地完成拉取，绝不跳转扩展页，完成后支持一键刷新生效。',
+      '首页更新横幅新增直接「一键更新」快捷按钮，点一下即可直接升级。',
+      '彻底重构扩展设置抽屉中的 Lens OS 快捷面板，修复窄屏按钮竖排挤压变形问题，改为精致 2 列暗幕网格卡片。',
+    ],
+  },
   {
     version: '2.5.0',
     date: '2026-12-18',
     title: '紧凑双菜单 · 内置某猫/喵-v10 预设 · 教程全面重写与报错/Termux 指南',
     items: [
       '左下角 ≡ 对话选项与 🪄 扩展魔棒弹出菜单全面紧凑化，单屏容纳更多常用项。',
-      '内置「某猫预设（原味直导版）」与「喵-v10（自改进阶版）」两套可选预设，在「03 · 智能导入 & 预设」或指南中可一键自选安装并应用。',
-      '全面重写「01 · 新手 & 平台迁移指南」：去特定平台直白命名，补充 $指令/元指令用法、API 接入、三层结构写卡/搬卡教程、世界书蓝绿灯详解、人设面具与完整对应名词表。',
+      '内置「某猫预设（原味直导版）」与「喵-v10（自改进阶版）」两套可选预设，支持一键自选安装并应用。',
+      '全面重写「01 · 新手 & 平台迁移指南」：补充 $指令/元指令用法、API 接入、三层结构写卡/搬卡教程、世界书蓝绿灯详解、人设面具与完整对应名词表。',
       '新增「🩺 报错后台」专页：涵盖 9 大高频报错速查，以及手机端 Termux 后台日志查看、重启与防杀后台实操教程。',
     ],
   },
   {
     version: '2.4.1',
     date: '2026-12-18',
-    title: '纯净首页 · 角色卡自由行列布局 · 平台迁移速通 · 更新推送',
+    title: '纯净首页 · 角色卡自由行列布局 · 迁移对照 · 更新推送',
     items: [
       '首页彻底隐藏底部输入框与欢迎助手提示文字/附挂插件栏，主界面干干净净。',
       '首页「角色卡」页新增「⊞ 布局」面板：支持自定义每行列数（自动 / 1~5 列）、每页行数分页（不限 / 2~8 行）、卡片比例、间距以及 @作者 / 简介精简开关。',
       '修复「✦ 透镜工坊」全部功能标号，统一按 01 ~ 07 严格顺序排列。',
-      '新手指南新增「🔄 平台迁移速通」专属标签页，提供网页端平台 → 酒馆 1 对 1 功能对照表与避坑指南。',
-      '新增「07 · 版本更新与推送中心」，支持绑定 GitHub 仓库自动检测新版本、首页更新横幅与红点推送及酒馆一键更新。',
+      '新增「07 · 版本更新与推送中心」，自动检测新版本并在首页展示更新提醒。',
     ],
   },
   {
@@ -65,19 +78,13 @@ function compareSemver(a, b) {
   return 0;
 }
 
-function parseGithubRepo(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return null;
-  if (/your-username/i.test(s)) return null;
-  const urlMatch = s.match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
-  if (urlMatch) {
-    return { owner: urlMatch[1], repo: urlMatch[2].replace(/\.git$/i, '') };
-  }
-  const shortMatch = s.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
-  if (shortMatch) {
-    return { owner: shortMatch[1], repo: shortMatch[2].replace(/\.git$/i, '') };
-  }
-  return null;
+function detectInstalledFolderName() {
+  try {
+    const pathname = decodeURIComponent(new URL(import.meta.url).pathname || '');
+    const m = pathname.match(/\/extensions\/(?:third-party\/)?([^/]+)\/modules\//i);
+    if (m && m[1]) return m[1];
+  } catch (_) {}
+  return OFFICIAL_REPO_NAME;
 }
 
 export function initUpdateChecker() {
@@ -85,7 +92,6 @@ export function initUpdateChecker() {
   const D = P.document;
 
   const DEFAULT_PREFS = {
-    repoUrl: '',
     autoCheck: true,
     showHomeBanner: true,
     dismissedVersion: '',
@@ -93,7 +99,7 @@ export function initUpdateChecker() {
     lastCheckedAt: 0,
     latestVersion: '',
     latestSummary: '',
-    latestUrl: '',
+    latestUrl: OFFICIAL_REPO_URL,
   };
 
   function loadPrefs() {
@@ -107,6 +113,9 @@ export function initUpdateChecker() {
 
   let prefs = loadPrefs();
   let checking = false;
+  let updating = false;
+  let updateReadyReload = false;
+  let updateNotice = '';
   let lastError = '';
   let justUpgraded = false;
   const listeners = new Set();
@@ -128,27 +137,12 @@ export function initUpdateChecker() {
     savePrefs();
   }
 
-  async function hydrateRepoFromManifest() {
-    if (prefs.repoUrl) return;
-    try {
-      const url = new URL('../manifest.json', import.meta.url);
-      const resp = await P.fetch(url.href);
-      if (resp.ok) {
-        const mf = await resp.json();
-        if (mf && mf.homePage && parseGithubRepo(mf.homePage)) {
-          prefs.repoUrl = mf.homePage;
-          savePrefs();
-        }
-      }
-    } catch (_) {}
-  }
-
   function hasNewVersion() {
     return Boolean(prefs.latestVersion && compareSemver(prefs.latestVersion, CURRENT_VERSION) > 0);
   }
 
   function shouldShowBadge() {
-    return hasNewVersion() && prefs.dismissedVersion !== prefs.latestVersion;
+    return hasNewVersion() && !updateReadyReload && prefs.dismissedVersion !== prefs.latestVersion;
   }
 
   function getState() {
@@ -156,8 +150,8 @@ export function initUpdateChecker() {
       currentVersion: CURRENT_VERSION,
       latestVersion: prefs.latestVersion,
       latestSummary: prefs.latestSummary,
-      latestUrl: prefs.latestUrl,
-      repoUrl: prefs.repoUrl,
+      latestUrl: prefs.latestUrl || OFFICIAL_REPO_URL,
+      repoUrl: OFFICIAL_REPO_URL,
       autoCheck: prefs.autoCheck,
       showHomeBanner: prefs.showHomeBanner,
       lastCheckedAt: prefs.lastCheckedAt,
@@ -165,32 +159,25 @@ export function initUpdateChecker() {
       showBadge: shouldShowBadge(),
       justUpgraded,
       checking,
+      updating,
+      updateReadyReload,
+      updateNotice,
       lastError,
     };
   }
 
   async function checkForUpdates(manual = false) {
     if (checking) return getState();
-    await hydrateRepoFromManifest();
-    const parsed = parseGithubRepo(prefs.repoUrl);
-    if (!parsed) {
-      lastError = '尚未填写有效的 GitHub 仓库地址（例如 https://github.com/你的用户名/lens-os）';
-      if (manual) notify(lastError, 'warning', '透镜更新检测');
-      emitChange();
-      return getState();
-    }
-
     checking = true;
     lastError = '';
     emitChange();
 
-    const { owner, repo } = parsed;
     let foundManifest = null;
     let usedBranch = 'main';
 
     try {
       for (const branch of ['main', 'master']) {
-        const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/manifest.json?t=${Date.now()}`;
+        const rawUrl = `https://raw.githubusercontent.com/${OFFICIAL_REPO_OWNER}/${OFFICIAL_REPO_NAME}/${branch}/manifest.json?t=${Date.now()}`;
         const resp = await P.fetch(rawUrl, { cache: 'no-store' });
         if (resp.ok) {
           foundManifest = await resp.json();
@@ -200,37 +187,37 @@ export function initUpdateChecker() {
       }
 
       if (!foundManifest) {
-        const apiResp = await P.fetch(`https://api.github.com/repos/${owner}/${repo}/releases/latest`);
+        const apiResp = await P.fetch(`https://api.github.com/repos/${OFFICIAL_REPO_OWNER}/${OFFICIAL_REPO_NAME}/releases/latest`);
         if (apiResp.ok) {
           const rel = await apiResp.json();
           foundManifest = {
             version: String(rel.tag_name || '').replace(/^v/i, ''),
             releaseNotes: rel.body || rel.name || '',
-            htmlUrl: rel.html_url || `https://github.com/${owner}/${repo}`,
+            htmlUrl: rel.html_url || OFFICIAL_REPO_URL,
           };
         }
       }
 
       if (!foundManifest || !foundManifest.version) {
-        throw new Error('未在仓库根目录找到 manifest.json（请确认仓库为公开且根目录包含 manifest.json）');
+        throw new Error('暂时无法连上 GitHub 读取最新版本信息，请检查网络或代理后重试');
       }
 
       prefs.latestVersion = String(foundManifest.version).trim();
       prefs.latestSummary = foundManifest.releaseNotes || `远端 ${usedBranch} 分支已发布 v${prefs.latestVersion}`;
-      prefs.latestUrl = foundManifest.htmlUrl || `https://github.com/${owner}/${repo}`;
+      prefs.latestUrl = foundManifest.htmlUrl || OFFICIAL_REPO_URL;
       prefs.lastCheckedAt = Date.now();
       savePrefs();
 
       if (hasNewVersion()) {
         if (manual || prefs.dismissedVersion !== prefs.latestVersion) {
-          notify(`发现透镜新版本 v${prefs.latestVersion}！点击「✦ 工坊 → 07 版本更新」查看并升级`, 'success', '透镜更新推送');
+          notify(`发现透镜新版本 v${prefs.latestVersion}，可直接在首页横幅或工坊 07 一键更新`, 'success', '透镜更新');
         }
       } else if (manual) {
-        notify(`当前已是最新版本 v${CURRENT_VERSION}`, 'info', '透镜更新检测');
+        notify(`当前已是最新版本 v${CURRENT_VERSION}`, 'info', '透镜更新');
       }
     } catch (err) {
       lastError = err && err.message ? err.message : String(err);
-      if (manual) notify('检查更新失败：' + lastError, 'error', '透镜更新检测');
+      if (manual) notify('检查更新失败：' + lastError, 'error', '透镜更新');
     } finally {
       checking = false;
       emitChange();
@@ -239,30 +226,117 @@ export function initUpdateChecker() {
     return getState();
   }
 
-  async function triggerNativeSTUpdate() {
+  async function resolveExtensionTargets() {
+    const detectedFolder = detectInstalledFolderName();
+    let discoveredName = '';
+    let discoveredGlobal = null;
+
     try {
-      const headers = getRequestHeaders();
-      const resp = await P.fetch('/api/extensions/update', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ extensionName: 'third-party/lens-os', global: false }),
+      const resp = await P.fetch('/api/extensions/discover', {
+        method: 'GET',
+        headers: getRequestHeaders(),
       });
       if (resp.ok) {
-        const data = await resp.json().catch(() => ({}));
-        if (data && data.isUpToDate) {
-          notify('酒馆提示本地仓库已是最新，刷新页面即可生效', 'info', '透镜更新');
-        } else {
-          notify('更新拉取成功！请刷新酒馆页面加载新版本', 'success', '透镜更新');
+        const list = await resp.json();
+        if (Array.isArray(list)) {
+          const found = list.find((ext) => {
+            if (!ext) return false;
+            const n = String(ext.name || '');
+            const bare = n.replace(/^third-party\//i, '');
+            const disp = String(ext.display_name || '');
+            return bare.toLowerCase() === detectedFolder.toLowerCase()
+              || bare.toLowerCase() === OFFICIAL_REPO_NAME.toLowerCase()
+              || /Lens OS/i.test(disp);
+          });
+          if (found) {
+            discoveredName = String(found.name || '');
+            discoveredGlobal = found.type === 'global';
+          }
         }
-        return true;
       }
     } catch (_) {}
 
-    if (P.__lensOS && P.__lensOS.closeWorkshop) P.__lensOS.closeWorkshop();
-    const extIcon = D.querySelector('#extensions-settings-button .drawer-icon');
-    if (extIcon) extIcon.click();
-    notify('已为你打开「扩展插件」面板，请点「管理扩展」更新透镜插件', 'info', '透镜更新');
-    return false;
+    const bareNames = [];
+    const pushUnique = (arr, v) => { if (v && !arr.includes(v)) arr.push(v); };
+    if (discoveredName) pushUnique(bareNames, discoveredName.replace(/^third-party\//i, ''));
+    pushUnique(bareNames, detectedFolder);
+    pushUnique(bareNames, OFFICIAL_REPO_NAME);
+    pushUnique(bareNames, 'lens-os');
+
+    const globalOrder = discoveredGlobal === true ? [true, false] : [false, true];
+    const candidates = [];
+    const seen = new Set();
+
+    const addCand = (extensionName, global) => {
+      const k = `${extensionName}::${global ? '1' : '0'}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        candidates.push({ extensionName, global });
+      }
+    };
+
+    for (const g of globalOrder) {
+      for (const bare of bareNames) {
+        addCand(bare, g);
+        addCand(`third-party/${bare}`, g);
+      }
+    }
+    return candidates;
+  }
+
+  async function triggerOneClickUpdate() {
+    if (updating) return { ok: false, busy: true };
+    updating = true;
+    lastError = '';
+    updateNotice = '';
+    emitChange();
+
+    const headers = getRequestHeaders();
+    const candidates = await resolveExtensionTargets();
+    let lastHttpDetail = '';
+
+    try {
+      for (const payload of candidates) {
+        try {
+          const resp = await P.fetch('/api/extensions/update', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload),
+          });
+          if (resp.ok) {
+            const data = await resp.json().catch(() => ({}));
+            const shortHash = data && data.shortCommitHash ? ` (${data.shortCommitHash})` : '';
+            if (data && data.isUpToDate) {
+              updateReadyReload = true;
+              updateNotice = `本地插件已是最新代码${shortHash}，如刚更新过点下方按钮刷新即可生效。`;
+              notify('本地插件已是最新版本' + shortHash, 'info', '透镜更新');
+            } else {
+              updateReadyReload = true;
+              updateNotice = `新版本已拉取完成${shortHash}！点击下方「立即刷新页面」即可启用最新版。`;
+              notify('更新拉取成功' + shortHash + '！点击刷新即可生效', 'success', '透镜更新');
+            }
+            updating = false;
+            emitChange();
+            return { ok: true, data };
+          }
+          const txt = await resp.text().catch(() => '');
+          if (txt && !lastHttpDetail) lastHttpDetail = `HTTP ${resp.status}: ${txt.slice(0, 120)}`;
+        } catch (netErr) {
+          lastHttpDetail = netErr && netErr.message ? netErr.message : String(netErr);
+        }
+      }
+
+      lastError = '未能直接拉取更新：如果本插件是手动解压安装（非通过 GitHub 链接安装）会缺少 Git 记录，或当前网络无法直连 GitHub。' + (lastHttpDetail ? `（${lastHttpDetail}）` : '');
+      notify('一键更新未成功，请查看状态说明', 'warning', '透镜更新');
+      return { ok: false, error: lastError };
+    } finally {
+      updating = false;
+      emitChange();
+    }
+  }
+
+  function reloadNow() {
+    try { P.location.reload(); } catch (_) { window.location.reload(); }
   }
 
   function dismissCurrentBanner() {
@@ -285,8 +359,8 @@ export function initUpdateChecker() {
     if (!head) return;
 
     let banner = wp.querySelector('#lens-update-banner');
-    const showNew = prefs.showHomeBanner && shouldShowBadge();
-    const showUpgraded = prefs.showHomeBanner && justUpgraded;
+    const showNew = prefs.showHomeBanner && (shouldShowBadge() || updateReadyReload);
+    const showUpgraded = prefs.showHomeBanner && justUpgraded && !showNew;
 
     if (!showNew && !showUpgraded) {
       if (banner) banner.hidden = true;
@@ -299,14 +373,25 @@ export function initUpdateChecker() {
       head.insertAdjacentElement('afterend', banner);
     }
     banner.hidden = false;
+
+    const actionHtml = updateReadyReload
+      ? '<button type="button" class="lens-upd-act" id="lens-upd-reload">🔄 立即刷新</button>'
+      : (showNew
+        ? `<button type="button" class="lens-upd-act" id="lens-upd-direct" ${updating ? 'disabled' : ''}>${updating ? '更新中…' : '⚡ 一键更新'}</button>`
+        : '');
+
     banner.innerHTML = `
       <div class="lens-upd-main" id="lens-upd-open">
-        ${showNew
-          ? `✨ 发现透镜新版本 <b>v${escHtml(prefs.latestVersion)}</b>（当前 v${CURRENT_VERSION}）· 点击查看并更新 ›`
-          : `🎉 已升级至 <b>Lens OS v${CURRENT_VERSION}</b> · 点击查看本次更新亮点 ›`}
+        ${updateReadyReload
+          ? `✅ <b>Lens OS</b> 新版本已拉取完毕，刷新页面即可生效`
+          : (showNew
+            ? `✨ 发现透镜新版本 <b>v${escHtml(prefs.latestVersion)}</b>（当前 v${CURRENT_VERSION}）`
+            : `🎉 已升级至 <b>Lens OS v${CURRENT_VERSION}</b> · 点此查看更新内容 ›`)}
       </div>
+      ${actionHtml}
       <button type="button" class="lens-upd-close" id="lens-upd-dismiss" title="不再提示" aria-label="关闭">×</button>
     `;
+
     banner.querySelector('#lens-upd-open').addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -318,9 +403,27 @@ export function initUpdateChecker() {
       }
       if (P.__lensOS && P.__lensOS.openWorkshop) P.__lensOS.openWorkshop('updates');
     });
+
+    const directBtn = banner.querySelector('#lens-upd-direct');
+    if (directBtn) {
+      directBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerOneClickUpdate();
+      });
+    }
+    const reloadBtn = banner.querySelector('#lens-upd-reload');
+    if (reloadBtn) {
+      reloadBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        reloadNow();
+      });
+    }
     banner.querySelector('#lens-upd-dismiss').addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      if (updateReadyReload) updateReadyReload = false;
       dismissCurrentBanner();
     });
   }
@@ -331,53 +434,64 @@ export function initUpdateChecker() {
       const timeText = st.lastCheckedAt ? new Date(st.lastCheckedAt).toLocaleString() : '尚未检查';
       container.innerHTML = `
         <div class="ws-card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <div>
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+            <div style="min-width:0;">
               <div style="font-size:15px;font-weight:700;color:#fff;">Lens OS v${escHtml(st.currentVersion)}</div>
               <div class="ws-sub" style="margin-top:3px;">上次检查：${escHtml(timeText)}</div>
+              <a href="${escHtml(OFFICIAL_REPO_URL)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:4px;font-size:11.5px;color:var(--lens-accent-hi);text-decoration:none;">
+                GitHub · ${escHtml(OFFICIAL_REPO_OWNER)}/${escHtml(OFFICIAL_REPO_NAME)} ↗
+              </a>
             </div>
-            <span class="ws-badge" style="${st.hasUpdate
-              ? 'color:#fecdd3;border-color:rgba(244,63,94,0.5);background:rgba(244,63,94,0.2);'
-              : 'color:#86efac;border-color:rgba(134,239,172,0.4);background:rgba(34,197,94,0.14);'}">
-              ${st.hasUpdate ? `有新版本 v${escHtml(st.latestVersion)}` : '当前版本正常'}
+            <span class="ws-badge" style="flex-shrink:0;${st.updateReadyReload
+              ? 'color:#86efac;border-color:rgba(134,239,172,0.5);background:rgba(34,197,94,0.2);'
+              : (st.hasUpdate
+                ? 'color:#fecdd3;border-color:rgba(244,63,94,0.5);background:rgba(244,63,94,0.2);'
+                : 'color:#86efac;border-color:rgba(134,239,172,0.4);background:rgba(34,197,94,0.14);')}">
+              ${st.updateReadyReload ? '待刷新生效' : (st.hasUpdate ? `有新版 v${escHtml(st.latestVersion)}` : '当前最新')}
             </span>
           </div>
-          ${st.hasUpdate ? `
-            <div class="ws-tip" style="margin-top:10px;">
-              ✨ 检测到远端新版本 <b>v${escHtml(st.latestVersion)}</b>：${escHtml(st.latestSummary || '可点击下方一键拉取更新')}
+
+          ${st.updateNotice ? `
+            <div class="ws-tip" style="margin-top:10px;border-color:rgba(134,239,172,0.4);background:rgba(34,197,94,0.12);color:#dcfce7;">
+              ✅ ${escHtml(st.updateNotice)}
             </div>
           ` : ''}
-          ${st.lastError ? `<div style="margin-top:8px;font-size:12px;color:#fca5a5;">⚠ ${escHtml(st.lastError)}</div>` : ''}
+
+          ${!st.updateReadyReload && st.hasUpdate ? `
+            <div class="ws-tip" style="margin-top:10px;">
+              ✨ 检测到新版本 <b>v${escHtml(st.latestVersion)}</b>：${escHtml(st.latestSummary || '点击下方即可直接拉取最新更新')}
+            </div>
+          ` : ''}
+
+          ${st.lastError ? `
+            <div style="margin-top:9px;padding:8px 10px;border-radius:10px;background:rgba(244,63,94,0.12);border:1px solid rgba(248,113,113,0.3);font-size:12px;color:#fecaca;line-height:1.55;">
+              ⚠ ${escHtml(st.lastError)}
+            </div>
+          ` : ''}
+
           <div class="ws-row-gap" style="margin-top:11px;">
-            <button type="button" class="ws-btn primary" id="upd-check-btn" style="flex:1;">${st.checking ? '检查中…' : '🔍 立即检查更新'}</button>
-            <button type="button" class="ws-btn" id="upd-apply-btn" style="flex:1;">⚡ 酒馆一键更新</button>
+            <button type="button" class="ws-btn" id="upd-check-btn" style="flex:1;" ${st.checking || st.updating ? 'disabled' : ''}>
+              ${st.checking ? '检查中…' : '🔍 检查更新'}
+            </button>
+            ${st.updateReadyReload
+              ? '<button type="button" class="ws-btn primary" id="upd-reload-btn" style="flex:1;">🔄 立即刷新页面生效</button>'
+              : `<button type="button" class="ws-btn primary" id="upd-apply-btn" style="flex:1;" ${st.updating ? 'disabled' : ''}>${st.updating ? '正在拉取更新…' : '⚡ 一键更新'}</button>`}
           </div>
         </div>
 
-        <div class="ws-sec-head"><span>更新推送源（GitHub 仓库地址）</span></div>
-        <div class="ws-card">
-          <div class="ws-row-gap">
-            <input class="ws-inp" id="upd-repo-inp" type="text" placeholder="如：https://github.com/你的用户名/ST-Lens-OS" value="${escHtml(st.repoUrl)}">
-            <button type="button" class="ws-btn primary" id="upd-save-repo">保存</button>
-          </div>
-          <div class="ws-sub" style="margin-top:7px;line-height:1.55;">
-            填好公开 GitHub 仓库地址（或直接改 <code>manifest.json</code> 里的 <code>homePage</code>）后，只要仓库更新了更高版本号，所有用户打开酒馆都会自动收到首页横幅与红点更新推送！
-          </div>
-        </div>
-
-        <div class="ws-sec-head"><span>推送提醒偏好</span></div>
+        <div class="ws-sec-head"><span>更新提醒设置</span></div>
         <div class="ws-card-list">
           <div class="ws-list-row">
             <div class="ws-row-main">
-              <div class="ws-row-title">启动酒馆时自动静默检查更新</div>
-              <div class="ws-row-desc">每 6 小时自动检测一次，不卡顿不弹窗打扰</div>
+              <div class="ws-row-title">打开酒馆时自动静默检查更新</div>
+              <div class="ws-row-desc">每 6 小时自动检测一次，不弹窗不卡顿</div>
             </div>
             <button type="button" class="ws-switch ${st.autoCheck ? 'on' : ''}" id="upd-sw-auto"></button>
           </div>
           <div class="ws-list-row">
             <div class="ws-row-main">
-              <div class="ws-row-title">首页显示更新推送横幅与红点</div>
-              <div class="ws-row-desc">有新版本或刚升级完成时在首页顶部显示提示条</div>
+              <div class="ws-row-title">首页显示更新提示横幅与红点</div>
+              <div class="ws-row-desc">有新版本时在首页顶部展示，可直接点一键更新</div>
             </div>
             <button type="button" class="ws-switch ${st.showHomeBanner ? 'on' : ''}" id="upd-sw-banner"></button>
           </div>
@@ -399,15 +513,13 @@ export function initUpdateChecker() {
         </div>
       `;
 
-      container.querySelector('#upd-check-btn').addEventListener('click', () => checkForUpdates(true));
-      container.querySelector('#upd-apply-btn').addEventListener('click', triggerNativeSTUpdate);
-      container.querySelector('#upd-save-repo').addEventListener('click', () => {
-        prefs.repoUrl = container.querySelector('#upd-repo-inp').value.trim();
-        prefs.dismissedVersion = '';
-        savePrefs();
-        notify('已保存更新仓库地址', 'success', '透镜更新');
-        checkForUpdates(true);
-      });
+      const chkBtn = container.querySelector('#upd-check-btn');
+      if (chkBtn) chkBtn.addEventListener('click', () => checkForUpdates(true));
+      const appBtn = container.querySelector('#upd-apply-btn');
+      if (appBtn) appBtn.addEventListener('click', () => triggerOneClickUpdate());
+      const relBtn = container.querySelector('#upd-reload-btn');
+      if (relBtn) relBtn.addEventListener('click', reloadNow);
+
       container.querySelector('#upd-sw-auto').addEventListener('click', () => {
         prefs.autoCheck = !prefs.autoCheck;
         savePrefs();
@@ -427,7 +539,6 @@ export function initUpdateChecker() {
   }
 
   P.setTimeout(async () => {
-    await hydrateRepoFromManifest();
     syncHomeBanner();
     if (prefs.autoCheck && Date.now() - (prefs.lastCheckedAt || 0) > CHECK_COOLDOWN_MS) {
       checkForUpdates(false);
@@ -436,5 +547,13 @@ export function initUpdateChecker() {
 
   P.setInterval(syncHomeBanner, 2500);
 
-  return { checkForUpdates, renderPanel, getState, syncHomeBanner, shouldShowBadge };
+  return {
+    checkForUpdates,
+    triggerOneClickUpdate,
+    reloadNow,
+    renderPanel,
+    getState,
+    syncHomeBanner,
+    shouldShowBadge,
+  };
 }
