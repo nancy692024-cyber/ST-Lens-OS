@@ -367,7 +367,7 @@ export function initWorkshop(modules) {
     const body = shadow.querySelector('#ws-body');
     if (currentPage === 'home') {
       const turnCnt = modules.promptInspector ? modules.promptInspector.getHistory().length : 0;
-      const updSt = modules.updateChecker ? modules.updateChecker.getState() : { currentVersion: '2.5.7', hasUpdate: false, latestVersion: '' };
+      const updSt = modules.updateChecker ? modules.updateChecker.getState() : { currentVersion: '2.5.8', hasUpdate: false, latestVersion: '' };
       body.innerHTML = `
         <div class="ws-grid">
           <button type="button" class="ws-tile wide" data-go="guide" style="background:linear-gradient(105deg,var(--acc-soft),var(--card));border-color:rgba(183,158,255,0.4);">

@@ -6,7 +6,7 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.5.7';
+export const CURRENT_VERSION = '2.5.8';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
@@ -15,6 +15,17 @@ const STORAGE_KEY = 'lens_os_update_prefs_v4';
 const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却
 
 export const CHANGELOG = [
+  {
+    version: '2.5.8',
+    date: '2026-12-18',
+    title: '新增可拖动预设悬浮球/悬浮窗 · 缝合禁止原生思考 · 喵预设专属快切 & 自定义方案保存',
+    items: [
+      '移除预设侧边栏，重构为全屏常驻可拖动悬浮球 + 悬浮窗控制台（自动贴边并记忆坐标，随时可在悬浮窗内开关或调节大小）。',
+      '缝合「禁止原生思考」请求级拦截引擎：支持禁止思考 / 跟随预设 / 允许思考三态及 auto/none/minimal/low 强度参数，自动处理 Google thinkingConfig、酒馆自定义 custom_include_body 与 SKIP 跳过思考指令，并实时显示最近一次拦截生效状态。',
+      '新增「喵预设专属快速切换」：内置 4 套一键场景（日常默认 / 慢热拉扯 / 亲密模式 / 省流快推）以及字数、推进、人称、抢话、心理、推演、14款文风、Neon/太子/4C 肘击套组和常用开关互斥快切。',
+      '支持「我的自定义方案」：随时将当前预设已启用的条目组合与原生思考设置保存为命名方案，支持无限新增、一键切换、覆盖保存与删除。',
+    ],
+  },
   {
     version: '2.5.7',
     date: '2026-12-18',
