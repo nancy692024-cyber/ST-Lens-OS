@@ -710,330 +710,313 @@ export function initCoreLens() {
       }
       .quick-bg-card.peeking { opacity: 0.32; }
 
-      /* ========== 右上角 💬 历史对话下拉菜单（仿参考图 3 项紧凑菜单） ========== */
-      .hist-menu-veil {
-        align-items: flex-start;
+      /* ========== 右上角 💬 历史对话：右侧滑出侧边栏 & 可拖动悬浮窗（一键切换） ========== */
+      .hist-veil {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        pointer-events: none;
+      }
+      .hist-veil.mode-sidebar {
         justify-content: flex-end;
+        align-items: stretch;
         padding: 0;
+        background: rgba(0, 0, 0, 0.46);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
       }
-      .hist-menu-card {
-        position: fixed;
-        z-index: 3;
-        pointer-events: auto;
-        min-width: 178px;
-        max-width: min(230px, 74vw);
-        padding: 6px;
-        border-radius: 14px;
-        background: rgba(24, 24, 33, 0.96);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 255, 255, 0.13);
-        box-shadow: 0 14px 38px rgba(0, 0, 0, 0.74), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-      .hist-menu-item {
-        width: 100%;
-        height: 40px;
-        padding: 0 12px;
-        border: none;
-        border-radius: 10px;
-        background: transparent;
-        color: rgba(242, 243, 252, 0.94);
-        font-size: 13.5px;
-        font-weight: 500;
-        display: flex;
+      .hist-veil.mode-float {
+        justify-content: center;
         align-items: center;
-        gap: 10px;
-        cursor: pointer;
-        text-align: left;
-        white-space: nowrap;
-        touch-action: manipulation;
-        transition: background 0.14s ease, color 0.14s ease;
-      }
-      .hist-menu-item:hover,
-      .hist-menu-item:active {
-        background: rgba(168, 156, 255, 0.18);
-        color: #ffffff;
-      }
-      .hist-menu-item svg {
-        width: 17px;
-        height: 17px;
-        flex-shrink: 0;
-        stroke: rgba(226, 228, 242, 0.84);
-        fill: none;
-        stroke-width: 1.85;
-        stroke-linecap: round;
-        stroke-linejoin: round;
+        padding: max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+        background: rgba(0, 0, 0, 0.34);
       }
 
-      /* ========== 保存并开启新对话 · 迷你确认弹窗 ========== */
-      .hist-save-veil {
-        align-items: center;
-        justify-content: center;
-        padding: 20px 16px;
-        background: rgba(0, 0, 0, 0.62);
-        backdrop-filter: blur(6px);
-        -webkit-backdrop-filter: blur(6px);
+      @keyframes lensHistSlideIn {
+        from { transform: translateX(26px); opacity: 0.2; }
+        to { transform: translateX(0); opacity: 1; }
       }
-      .hist-save-box {
+      @keyframes lensHistPopIn {
+        from { transform: scale(0.95); opacity: 0.2; }
+        to { transform: scale(1); opacity: 1; }
+      }
+
+      .hist-drawer {
         position: relative;
         z-index: 3;
         pointer-events: auto;
-        width: min(350px, 100%);
-        border-radius: 18px;
-        background: rgba(22, 22, 32, 0.98);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        box-shadow: 0 20px 56px rgba(0, 0, 0, 0.8);
-        padding: 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-      .hist-save-title {
-        font-size: 15px;
-        font-weight: 700;
-        color: #ffffff;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .hist-save-sub {
-        font-size: 12px;
-        color: rgba(188, 190, 210, 0.78);
-        line-height: 1.5;
-      }
-      .hist-inp {
-        width: 100%;
-        height: 38px;
-        padding: 0 12px;
-        border-radius: 11px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(255, 255, 255, 0.06);
-        color: #ffffff;
-        font-size: 13px;
-        outline: none;
-      }
-      .hist-inp:focus {
-        border-color: rgba(183, 158, 255, 0.65);
-        background: rgba(255, 255, 255, 0.09);
-      }
-      .hist-check-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 7px 11px;
-        border-radius: 10px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        background: rgba(255, 255, 255, 0.04);
-        color: rgba(220, 222, 238, 0.88);
-        font-size: 12px;
-        cursor: pointer;
-        user-select: none;
-      }
-      .hist-check-pill.on {
-        border-color: rgba(183, 158, 255, 0.45);
-        background: rgba(134, 104, 235, 0.18);
-        color: #ffffff;
-      }
-      .hist-btn-row {
-        display: flex;
-        gap: 8px;
-        margin-top: 2px;
-      }
-      .hist-btn {
-        height: 38px;
-        padding: 0 14px;
-        border-radius: 11px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(255, 255, 255, 0.07);
-        color: #eef0fa;
-        font-size: 13px;
-        font-weight: 500;
-        cursor: pointer;
-        flex: 1;
-        touch-action: manipulation;
-      }
-      .hist-btn.primary {
-        border: none;
-        background: linear-gradient(135deg, #8e70fa, #6e50de);
-        color: #ffffff;
-        font-weight: 600;
-      }
-      .hist-btn:disabled { opacity: 0.55; cursor: wait; }
-
-      /* ========== 历史保存对话 · 卡片式视图（仿参考图 41950.jpg） ========== */
-      .hist-sheet-veil {
-        align-items: center;
-        justify-content: center;
-        padding: max(14px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
-        background: rgba(0, 0, 0, 0.72);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
-      }
-      .hist-sheet {
-        position: relative;
-        z-index: 3;
-        pointer-events: auto;
-        width: min(424px, 100%);
-        height: min(690px, 86%);
-        max-height: 100%;
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        border-radius: 20px;
-        background: rgba(18, 18, 26, 0.98);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+        background: rgba(11, 11, 16, 0.96);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        color: #f2f2fa;
+        font-family: var(--mufy-font, "PingFang SC", sans-serif);
       }
-      .hist-sheet-head {
+      .hist-veil.mode-sidebar .hist-drawer {
+        width: min(318px, 84vw);
+        height: 100%;
+        border-left: 1px solid rgba(255, 255, 255, 0.11);
+        box-shadow: -16px 0 46px rgba(0, 0, 0, 0.78);
+        padding-top: env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+        animation: lensHistSlideIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .hist-veil.mode-float .hist-drawer {
+        position: fixed;
+        width: min(352px, 92vw);
+        height: min(540px, 74dvh);
+        max-height: calc(100% - 24px);
+        border-radius: 18px;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        box-shadow: 0 22px 62px rgba(0, 0, 0, 0.84), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+        animation: lensHistPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .hist-head {
         flex: 0 0 auto;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 13px 14px 10px;
+        padding: 12px 12px 9px;
         border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        user-select: none;
       }
-      .hist-sheet-title {
+      .hist-veil.mode-float .hist-head {
+        cursor: grab;
+        touch-action: none;
+      }
+      .hist-veil.mode-float .hist-head:active { cursor: grabbing; }
+
+      .hist-title-left {
         display: flex;
         align-items: center;
         gap: 7px;
-        font-size: 15px;
-        font-weight: 700;
-        color: #ffffff;
         min-width: 0;
       }
-      .hist-cnt-pill {
-        padding: 1px 7px;
+      .hist-mini-av {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        object-fit: cover;
+        flex-shrink: 0;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.06);
+      }
+      .hist-title-txt {
+        font-size: 14px;
+        font-weight: 700;
+        color: #ffffff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .hist-cnt {
+        flex-shrink: 0;
+        padding: 1px 6px;
         border-radius: 999px;
         background: rgba(134, 104, 235, 0.22);
-        border: 1px solid rgba(183, 158, 255, 0.36);
-        color: #dfd5ff;
-        font-size: 11px;
+        border: 1px solid rgba(183, 158, 255, 0.35);
+        color: #dfd4ff;
+        font-size: 10.5px;
         font-weight: 600;
+        font-variant-numeric: tabular-nums;
       }
-      .hist-head-acts {
+      .hist-head-right {
         display: flex;
         align-items: center;
         gap: 5px;
         flex-shrink: 0;
       }
-      .hist-pill-btn {
-        height: 28px;
+      .hist-mode-btn {
+        height: 26px;
         padding: 0 9px;
         border-radius: 999px;
         border: 1px solid rgba(255, 255, 255, 0.13);
-        background: rgba(255, 255, 255, 0.07);
-        color: #eef0fa;
-        font-size: 11.5px;
+        background: rgba(255, 255, 255, 0.06);
+        color: rgba(232, 234, 248, 0.9);
+        font-size: 11px;
         font-weight: 500;
         cursor: pointer;
         white-space: nowrap;
         touch-action: manipulation;
       }
-      .hist-pill-btn.accent {
-        background: rgba(134, 104, 235, 0.25);
-        border-color: rgba(183, 158, 255, 0.44);
-        color: #f0eaff;
-      }
-      .hist-close-btn {
-        width: 30px;
-        height: 30px;
+      .hist-mode-btn:hover { background: rgba(168, 156, 255, 0.22); border-color: rgba(186, 176, 255, 0.42); color: #fff; }
+      .hist-x-btn {
+        width: 28px;
+        height: 28px;
         border-radius: 50%;
         border: 1px solid rgba(255, 255, 255, 0.12);
-        background: rgba(255, 255, 255, 0.07);
+        background: rgba(255, 255, 255, 0.06);
         color: #ffffff;
-        font-size: 17px;
+        font-size: 16px;
         line-height: 1;
         cursor: pointer;
         display: grid;
         place-items: center;
         touch-action: manipulation;
       }
-      .hist-search-bar {
+      .hist-x-btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+      /* 快捷 4 胶囊工具栏 */
+      .hist-tools {
         flex: 0 0 auto;
-        padding: 9px 14px 6px;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 5px;
+        padding: 8px 10px 6px;
       }
-      .hist-list-scroll {
-        flex: 1 1 auto;
+      .hist-tool-btn {
+        height: 30px;
+        padding: 0 4px;
+        border-radius: 9px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.055);
+        color: rgba(235, 237, 248, 0.92);
+        font-size: 11.5px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        touch-action: manipulation;
+        transition: background 0.14s ease, border-color 0.14s ease;
+      }
+      .hist-tool-btn:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+      .hist-tool-btn.pri {
+        background: rgba(134, 104, 235, 0.28);
+        border-color: rgba(183, 158, 255, 0.46);
+        color: #ffffff;
+        font-weight: 600;
+      }
+      .hist-tool-btn.active {
+        background: rgba(134, 104, 235, 0.36);
+        border-color: rgba(196, 178, 255, 0.65);
+        color: #ffffff;
+      }
+
+      /* 原地展开「保存并开新对话」紧凑条（无二级弹窗） */
+      .hist-save-inline {
+        flex: 0 0 auto;
+        margin: 2px 10px 6px;
+        padding: 9px 10px;
+        border-radius: 12px;
+        background: rgba(134, 104, 235, 0.11);
+        border: 1px solid rgba(183, 158, 255, 0.3);
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .hist-save-inline-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .hist-save-chk {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11.5px;
+        color: rgba(226, 228, 244, 0.88);
+        cursor: pointer;
+        user-select: none;
+      }
+      .hist-save-chk.on { color: #dfd4ff; font-weight: 600; }
+
+      .hist-search-wrap {
+        flex: 0 0 auto;
+        padding: 2px 10px 7px;
+      }
+      .hist-inp {
+        width: 100%;
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 9px;
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        background: rgba(255, 255, 255, 0.055);
+        color: #ffffff;
+        font-size: 12.5px;
+        outline: none;
+      }
+      .hist-inp::placeholder { color: rgba(186, 188, 208, 0.56); }
+      .hist-inp:focus { border-color: rgba(183, 158, 255, 0.6); background: rgba(255, 255, 255, 0.085); }
+
+      /* 紧凑历史对话列表（一屏可见 5~6 条） */
+      .hist-list {
+        flex: 1 1 0;
         min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
         -webkit-overflow-scrolling: touch;
-        padding: 6px 14px 16px;
+        padding: 2px 10px 14px;
         display: flex;
         flex-direction: column;
-        gap: 11px;
+        gap: 6px;
       }
-      .hist-chat-card {
+      .hist-row {
         position: relative;
-        border-radius: 16px;
-        background: rgba(33, 33, 44, 0.94);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        padding: 13px 13px 11px;
+        border-radius: 12px;
+        padding: 9px 10px 8px 11px;
+        background: rgba(255, 255, 255, 0.042);
+        border: 1px solid rgba(255, 255, 255, 0.07);
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 4px;
         cursor: pointer;
-        transition: border-color 0.15s ease, background 0.15s ease;
+        transition: background 0.14s ease, border-color 0.14s ease;
       }
-      .hist-chat-card:hover {
-        background: rgba(40, 40, 54, 0.96);
-        border-color: rgba(183, 158, 255, 0.34);
+      .hist-row:hover {
+        background: rgba(255, 255, 255, 0.08);
+        border-color: rgba(183, 158, 255, 0.28);
       }
-      .hist-chat-card.is-current {
-        border-color: rgba(183, 158, 255, 0.56);
-        box-shadow: 0 0 0 1px rgba(183, 158, 255, 0.18);
+      .hist-row.is-current {
+        background: rgba(134, 104, 235, 0.12);
+        border-color: rgba(183, 158, 255, 0.44);
+        box-shadow: inset 3px 0 0 #9f83ff;
       }
-      .hist-card-top {
+      .hist-row-top {
         display: flex;
         align-items: center;
-        gap: 10px;
+        justify-content: space-between;
+        gap: 6px;
       }
-      .hist-card-av {
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        object-fit: cover;
-        flex-shrink: 0;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-      }
-      .hist-card-name-wrap {
+      .hist-row-title-wrap {
         flex: 1 1 0;
         min-width: 0;
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
       }
-      .hist-card-name {
-        font-size: 14px;
+      .hist-row-name {
+        font-size: 13px;
         font-weight: 600;
         color: #f6f6fc;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      .hist-cur-badge {
+      .hist-cur-tag {
         flex-shrink: 0;
-        padding: 1px 6px;
+        padding: 0 5px;
+        height: 16px;
+        line-height: 16px;
         border-radius: 999px;
-        background: rgba(134, 104, 235, 0.28);
-        border: 1px solid rgba(183, 158, 255, 0.45);
-        color: #e6dcff;
-        font-size: 10px;
+        background: rgba(134, 104, 235, 0.36);
+        color: #efe8ff;
+        font-size: 9.5px;
         font-weight: 600;
       }
       .hist-more-btn {
-        width: 30px;
-        height: 30px;
-        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
         border: none;
         background: transparent;
-        color: rgba(210, 212, 230, 0.78);
-        font-size: 18px;
+        color: rgba(206, 208, 226, 0.72);
+        font-size: 16px;
         line-height: 1;
         cursor: pointer;
         flex-shrink: 0;
@@ -1043,80 +1026,93 @@ export function initCoreLens() {
       }
       .hist-more-btn:hover,
       .hist-more-btn.open {
-        background: rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.12);
         color: #ffffff;
       }
-      .hist-card-menu {
-        position: absolute;
-        top: 46px;
-        right: 12px;
-        z-index: 12;
-        min-width: 132px;
-        padding: 5px;
-        border-radius: 12px;
-        background: rgba(20, 20, 30, 0.98);
-        border: 1px solid rgba(183, 158, 255, 0.34);
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-      .hist-card-menu button {
-        width: 100%;
-        height: 32px;
-        padding: 0 10px;
-        border: none;
-        border-radius: 8px;
-        background: transparent;
-        color: rgba(235, 237, 248, 0.92);
-        font-size: 12.5px;
-        text-align: left;
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      .hist-card-menu button:hover { background: rgba(255, 255, 255, 0.09); }
-      .hist-card-menu button.danger { color: #fca5a5; }
-      .hist-card-menu button.danger:hover { background: rgba(239, 68, 68, 0.18); }
-
-      /* 内嵌消息预览圆角卡片（对齐参考图 41950.jpg 的大预览块层次，同时契合透镜暗幕视觉） */
-      .hist-preview-box {
-        border-radius: 13px;
-        padding: 11px 13px;
-        background: rgba(20, 20, 29, 0.84);
-        border: 1px solid rgba(183, 158, 255, 0.15);
-        color: rgba(234, 236, 246, 0.9);
-        font-size: 12.5px;
-        line-height: 1.62;
+      .hist-row-preview {
+        font-size: 11.5px;
+        line-height: 1.48;
+        color: rgba(200, 202, 220, 0.76);
         display: -webkit-box;
-        -webkit-line-clamp: 5;
+        -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
         word-break: break-word;
       }
-      .hist-card-foot {
+      .hist-row-meta {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
-        font-size: 11.5px;
-        color: rgba(176, 178, 200, 0.72);
+        gap: 6px;
+        font-size: 10.5px;
+        color: rgba(162, 165, 188, 0.65);
         font-variant-numeric: tabular-nums;
+        margin-top: 1px;
       }
-      .hist-rename-row {
+      .hist-row-menu {
+        position: absolute;
+        top: 34px;
+        right: 8px;
+        z-index: 15;
+        min-width: 126px;
+        padding: 4px;
+        border-radius: 11px;
+        background: rgba(18, 18, 26, 0.98);
+        border: 1px solid rgba(183, 158, 255, 0.34);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.8);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .hist-row-menu button {
+        width: 100%;
+        height: 30px;
+        padding: 0 9px;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        color: rgba(235, 237, 248, 0.92);
+        font-size: 12px;
+        text-align: left;
         display: flex;
         align-items: center;
         gap: 6px;
-        padding: 2px 0;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .hist-row-menu button:hover { background: rgba(255, 255, 255, 0.09); }
+      .hist-row-menu button.danger { color: #fca5a5; }
+      .hist-row-menu button.danger:hover { background: rgba(239, 68, 68, 0.18); }
+
+      .hist-ren-row {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        width: 100%;
+      }
+      .hist-mini-act {
+        height: 28px;
+        padding: 0 9px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        background: rgba(255, 255, 255, 0.07);
+        color: #eef0fa;
+        font-size: 11.5px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .hist-mini-act.pri {
+        border: none;
+        background: linear-gradient(135deg, #8e70fa, #6e50de);
+        color: #fff;
+        font-weight: 600;
       }
       .hist-empty {
-        padding: 36px 14px;
+        padding: 36px 12px;
         text-align: center;
-        color: rgba(184, 186, 206, 0.72);
-        font-size: 13px;
-        line-height: 1.65;
+        color: rgba(182, 184, 204, 0.7);
+        font-size: 12.5px;
+        line-height: 1.6;
       }
 
       .q-item {
@@ -2541,7 +2537,22 @@ export function initCoreLens() {
     }
 
 
-    // ---------- 5B. 右上角第二个按钮（💬）：仿参考图 3 项下拉菜单 + 卡片式历史保存对话 ----------
+    // ---------- 5B. 右上角第二个按钮（💬）：右侧滑出侧边栏 / 可拖动精致悬浮窗（一键切换） ----------
+    const HIST_MODE_KEY = 'lens_history_view_mode_v1';
+
+    function loadHistViewMode() {
+      try {
+        const m = P.localStorage.getItem(HIST_MODE_KEY);
+        return m === 'float' ? 'float' : 'sidebar';
+      } catch (_) {
+        return 'sidebar';
+      }
+    }
+
+    function saveHistViewMode(mode) {
+      try { P.localStorage.setItem(HIST_MODE_KEY, mode); } catch (_) {}
+    }
+
     function getSTHeaders() {
       const ctx = getSTContext();
       if (ctx && typeof ctx.getRequestHeaders === 'function') {
@@ -2565,7 +2576,6 @@ export function initCoreLens() {
     function cleanHistoryPreview(raw) {
       let s = String(raw || '');
       if (!s.trim()) return '（暂无消息内容）';
-      // 优先提取 <content>...</content> 中的正文
       const contentMatch = s.match(/<content>([\s\S]*?)(?:<\/content>|$)/i);
       if (contentMatch && contentMatch[1] && contentMatch[1].trim().length >= 8) {
         s = contentMatch[1];
@@ -2597,23 +2607,21 @@ export function initCoreLens() {
         const d = new Date(raw);
         if (!Number.isNaN(d.getTime())) {
           const pad = (n) => String(n).padStart(2, '0');
-          return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+          return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
         }
       }
       const str = String(raw).trim();
-      // 匹配中文日期：2026年12月18日 01:59
       const zh = str.match(/(\d{4})年(\d{1,2})月(\d{1,2})日\s*(\d{1,2}:\d{2})?/);
       if (zh) {
         const pad = (n) => String(n).padStart(2, '0');
-        return `${zh[1]}/${pad(zh[2])}/${pad(zh[3])}${zh[4] ? ' ' + zh[4] : ''}`;
+        return `${pad(zh[2])}/${pad(zh[3])}${zh[4] ? ' ' + zh[4] : ''}`;
       }
-      // 匹配 ST 文件名时间戳：2026-12-17@15h30m38s
       const stTs = str.match(/(\d{4})-(\d{2})-(\d{2})@(\d{2})h(\d{2})m/);
-      if (stTs) return `${stTs[1]}/${stTs[2]}/${stTs[3]} ${stTs[4]}:${stTs[5]}`;
+      if (stTs) return `${stTs[2]}/${stTs[3]} ${stTs[4]}:${stTs[5]}`;
       const d = new Date(str);
       if (!Number.isNaN(d.getTime())) {
         const pad = (n) => String(n).padStart(2, '0');
-        return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
       }
       return str;
     }
@@ -2629,8 +2637,8 @@ export function initCoreLens() {
           isGroup: true,
           groupId: ctx.groupId,
           avatar: '',
-          name: (grp && grp.name) || currentWho.name || '群聊',
-          thumb: (grp && grp.avatar_url) || currentWho.thumbUrl || '',
+          name: (grp && grp.name) || (currentWho && currentWho.name) || '群聊',
+          thumb: (grp && grp.avatar_url) || (currentWho && currentWho.thumbUrl) || '',
           currentChat: chatId || stripJsonl(grp && grp.chat_id),
         };
       }
@@ -2642,8 +2650,8 @@ export function initCoreLens() {
         isGroup: false,
         groupId: '',
         avatar: ch.avatar || '',
-        name: ch.name || currentWho.name || '当前角色',
-        thumb: ch.avatar ? `/thumbnail?type=avatar&file=${encodeURIComponent(ch.avatar)}` : (currentWho.thumbUrl || ''),
+        name: ch.name || (currentWho && currentWho.name) || '当前角色',
+        thumb: ch.avatar ? `/thumbnail?type=avatar&file=${encodeURIComponent(ch.avatar)}` : ((currentWho && currentWho.thumbUrl) || ''),
         currentChat: chatId || stripJsonl(ch.chat),
       };
     }
@@ -2714,150 +2722,12 @@ export function initCoreLens() {
         .sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent) || (b.tsNum - a.tsNum));
     }
 
-    function openHistoryHost(mode) {
-      closeAllPopovers();
-      historyHost = D.createElement('div');
-      historyHost.id = 'mufy-history-host-v45';
-      historyHost.dataset.mode = mode;
-      D.body.appendChild(historyHost);
-      historyShadow = historyHost.attachShadow({ mode: 'open' });
-      fitViewport();
-      if (P.__lensOS && P.__lensOS.registerShadowRoot) P.__lensOS.registerShadowRoot(historyShadow);
-      const bHist = topStack.querySelector('#mufy-btn-history');
-      if (bHist) bHist.classList.add('active');
-    }
-
-    function toggleHistoryMenu() {
-      const wasMenu = Boolean(historyHost && historyHost.dataset.mode === 'menu');
-      closeAllPopovers();
-      if (wasMenu) return;
-
-      openHistoryHost('menu');
-      const btnEl = topStack.querySelector('#mufy-btn-history');
-      const rect = btnEl ? btnEl.getBoundingClientRect() : { bottom: 56, right: (P.innerWidth || 390) - 48 };
-      const topPos = Math.round(Math.max(48, rect.bottom + 8));
-      const rightPos = Math.round(Math.max(10, (P.innerWidth || 390) - rect.right - 2));
-
-      historyShadow.innerHTML = `
-        <style>${SHADOW_PANEL_CSS}</style>
-        <div class="veil hist-menu-veil">
-          <div class="backdrop-tap" data-close="1"></div>
-          <div class="hist-menu-card" role="menu" style="top:${topPos}px;right:${rightPos}px;">
-            <button type="button" class="hist-menu-item" id="hm-save-new">
-              <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-              <span>保存并开启新对话</span>
-            </button>
-            <button type="button" class="hist-menu-item" id="hm-new-chat">
-              <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><line x1="12" y1="8" x2="12" y2="14"></line><line x1="9" y1="11" x2="15" y2="11"></line></svg>
-              <span>开启新对话</span>
-            </button>
-            <button type="button" class="hist-menu-item" id="hm-open-history">
-              <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><polyline points="12 7 12 12 15.5 14"></polyline></svg>
-              <span>历史保存对话</span>
-            </button>
-          </div>
-        </div>
-      `;
-
-      historyShadow.querySelector('[data-close]').addEventListener('click', closeAllPopovers);
-      historyShadow.querySelector('#hm-save-new').addEventListener('click', () => openSaveAndNewDialog());
-      historyShadow.querySelector('#hm-new-chat').addEventListener('click', () => {
+    async function toggleHistoryMenu() {
+      if (historyHost) {
         closeAllPopovers();
-        startNewSTChat();
-      });
-      historyShadow.querySelector('#hm-open-history').addEventListener('click', () => openSavedChatsModal());
-    }
-
-    function openSaveAndNewDialog() {
-      const meta = getActiveChatContextMeta();
-      if (!meta) {
-        closeAllPopovers();
-        startNewSTChat();
         return;
       }
-      openHistoryHost('save');
-      let alsoFav = false;
-      let busy = false;
 
-      const paint = () => {
-        if (!historyShadow) return;
-        historyShadow.innerHTML = `
-          <style>${SHADOW_PANEL_CSS}</style>
-          <div class="veil hist-save-veil">
-            <div class="backdrop-tap" data-close="1"></div>
-            <div class="hist-save-box" role="dialog" aria-label="保存并开启新对话">
-              <div class="hist-save-title">
-                <span>保存并开启新对话</span>
-                <button type="button" class="hist-close-btn" id="hs-close" aria-label="关闭">×</button>
-              </div>
-              <div class="hist-save-sub">
-                可给当前与 <b>${escHtml(meta.name)}</b> 的这段剧情起个名字方便日后查找（留空则保留原存档名）。
-              </div>
-              <input class="hist-inp" id="hs-name" type="text" placeholder="如：雨夜摊牌线 / 留空保持「${escHtml(meta.currentChat || '默认存档')}」">
-              <div class="hist-check-pill ${alsoFav ? 'on' : ''}" id="hs-fav-toggle">
-                <span>${alsoFav ? '★' : '☆'}</span>
-                <span>同时收藏到首页「收藏对话」</span>
-              </div>
-              <div class="hist-btn-row">
-                <button type="button" class="hist-btn" id="hs-cancel">取消</button>
-                <button type="button" class="hist-btn primary" id="hs-confirm" ${busy ? 'disabled' : ''}>${busy ? '保存中…' : '保存并开新对话'}</button>
-              </div>
-            </div>
-          </div>
-        `;
-        historyShadow.querySelector('[data-close]').addEventListener('click', closeAllPopovers);
-        historyShadow.querySelector('#hs-close').addEventListener('click', closeAllPopovers);
-        historyShadow.querySelector('#hs-cancel').addEventListener('click', closeAllPopovers);
-        const inp = historyShadow.querySelector('#hs-name');
-        historyShadow.querySelector('#hs-fav-toggle').addEventListener('click', () => {
-          const curVal = inp ? inp.value : '';
-          alsoFav = !alsoFav;
-          paint();
-          const nxt = historyShadow.querySelector('#hs-name');
-          if (nxt) nxt.value = curVal;
-        });
-        historyShadow.querySelector('#hs-confirm').addEventListener('click', async () => {
-          if (busy) return;
-          const customName = inp ? inp.value.trim().replace(/[\\/:*?"<>|]/g, '_') : '';
-          busy = true;
-          paint();
-          try {
-            const ctx = getSTContext();
-            if (ctx && typeof ctx.saveChat === 'function') await ctx.saveChat();
-
-            if (customName && meta.currentChat && customName !== meta.currentChat) {
-              const resp = await P.fetch('/api/chats/rename', {
-                method: 'POST',
-                headers: getSTHeaders(),
-                body: JSON.stringify({
-                  is_group: meta.isGroup,
-                  avatar_url: meta.avatar,
-                  original_file: ensureJsonl(meta.currentChat),
-                  renamed_file: ensureJsonl(customName),
-                }),
-              });
-              if (!resp.ok) {
-                notify('重命名未成功，已按原名保存当前对话', true);
-              }
-            }
-
-            if (alsoFav && P.__lensOS && P.__lensOS.modules && P.__lensOS.modules.homeHub && typeof P.__lensOS.modules.homeHub.bookmarkCurrentChat === 'function') {
-              try { P.__lensOS.modules.homeHub.bookmarkCurrentChat(); } catch (_) {}
-            }
-
-            closeAllPopovers();
-            await startNewSTChat();
-          } catch (err) {
-            busy = false;
-            notify('保存并开启新对话失败：' + (err && err.message ? err.message : String(err)), true);
-            paint();
-          }
-        });
-      };
-      paint();
-    }
-
-    async function openSavedChatsModal() {
       const meta = getActiveChatContextMeta();
       if (!meta) {
         closeAllPopovers();
@@ -2866,10 +2736,25 @@ export function initCoreLens() {
         return;
       }
 
-      openHistoryHost('list');
+      closeAllPopovers();
+      historyHost = D.createElement('div');
+      historyHost.id = 'mufy-history-host-v45';
+      D.body.appendChild(historyHost);
+      historyShadow = historyHost.attachShadow({ mode: 'open' });
+      fitViewport();
+      if (P.__lensOS && P.__lensOS.registerShadowRoot) P.__lensOS.registerShadowRoot(historyShadow);
+      const bHist = topStack.querySelector('#mufy-btn-history');
+      if (bHist) bHist.classList.add('active');
+
+      let viewMode = loadHistViewMode(); // 'sidebar' | 'float'
+      let floatPos = null; // { left, top } once dragged
       let chats = [];
       let loading = true;
       let searchKw = '';
+      let saveBoxOpen = false;
+      let saveNameDraft = '';
+      let saveAlsoFav = false;
+      let savingBusy = false;
       let openMenuFile = '';
       let renamingFile = '';
       let renameDraft = '';
@@ -2884,93 +2769,175 @@ export function initCoreLens() {
 
       const paint = () => {
         if (!historyShadow) return;
+        const listElPrev = historyShadow.querySelector('.hist-list');
+        const savedScroll = listElPrev ? listElPrev.scrollTop : 0;
+
         const kw = searchKw.trim().toLowerCase();
         const filtered = kw
           ? chats.filter((c) => (c.bareName + ' ' + c.preview + ' ' + c.dateText).toLowerCase().includes(kw))
           : chats;
 
+        const floatInlineStyle = (viewMode === 'float' && floatPos)
+          ? `left:${floatPos.left}px;top:${floatPos.top}px;`
+          : '';
+
         historyShadow.innerHTML = `
           <style>${SHADOW_PANEL_CSS}</style>
-          <div class="veil hist-sheet-veil">
+          <div class="hist-veil mode-${viewMode}">
             <div class="backdrop-tap" data-close="1"></div>
-            <section class="hist-sheet" role="dialog" aria-label="历史保存对话">
-              <div class="hist-sheet-head">
-                <div class="hist-sheet-title">
-                  <span>历史保存对话</span>
-                  <span class="hist-cnt-pill">${chats.length}</span>
+            <aside class="hist-drawer" id="hist-drawer" role="dialog" aria-label="历史对话" style="${floatInlineStyle}">
+              <div class="hist-head" id="hist-drag-handle" title="${viewMode === 'float' ? '按住拖动悬浮窗' : ''}">
+                <div class="hist-title-left">
+                  ${meta.thumb ? `<img class="hist-mini-av" src="${escHtml(meta.thumb)}" alt="">` : ''}
+                  <span class="hist-title-txt">历史对话</span>
+                  <span class="hist-cnt">${chats.length}</span>
                 </div>
-                <div class="hist-head-acts">
-                  <button type="button" class="hist-pill-btn accent" id="hl-new">+ 新对话</button>
-                  <button type="button" class="hist-pill-btn" id="hl-import">导入</button>
-                  <button type="button" class="hist-pill-btn" id="hl-native" title="打开酒馆原生聊天记录弹窗（含备份）">原生</button>
-                  <button type="button" class="hist-close-btn" id="hl-close" aria-label="关闭">×</button>
+                <div class="hist-head-right">
+                  <button type="button" class="hist-mode-btn" id="hl-mode-toggle" title="切换侧边栏 / 悬浮窗">
+                    ${viewMode === 'sidebar' ? '◫ 悬浮窗' : '◧ 侧边栏'}
+                  </button>
+                  <button type="button" class="hist-x-btn" id="hl-close" aria-label="关闭">×</button>
                 </div>
               </div>
-              <div class="hist-search-bar">
-                <input class="hist-inp" id="hl-search" type="text" placeholder="搜索对话名或聊天内容…" value="${escHtml(searchKw)}">
+
+              <div class="hist-tools">
+                <button type="button" class="hist-tool-btn pri" id="hl-new">+ 新对话</button>
+                <button type="button" class="hist-tool-btn ${saveBoxOpen ? 'active' : ''}" id="hl-save-toggle">存并新开</button>
+                <button type="button" class="hist-tool-btn" id="hl-import">导入</button>
+                <button type="button" class="hist-tool-btn" id="hl-native" title="酒馆原生记录与备份">原生</button>
               </div>
-              <div class="hist-list-scroll">
+
+              ${saveBoxOpen ? `
+                <div class="hist-save-inline">
+                  <input class="hist-inp" id="hl-save-inp" type="text" placeholder="给当前存档命名（留空保留原名）…" value="${escHtml(saveNameDraft)}">
+                  <div class="hist-save-inline-row">
+                    <span class="hist-save-chk ${saveAlsoFav ? 'on' : ''}" id="hl-save-fav">${saveAlsoFav ? '★' : '☆'} 同步收藏到首页</span>
+                    <div style="display:flex;gap:5px;">
+                      <button type="button" class="hist-mini-act" id="hl-save-cancel">取消</button>
+                      <button type="button" class="hist-mini-act pri" id="hl-save-go" ${savingBusy ? 'disabled' : ''}>${savingBusy ? '保存中…' : '保存并新开'}</button>
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="hist-search-wrap">
+                <input class="hist-inp" id="hl-search" type="text" placeholder="搜索存档名或聊天内容…" value="${escHtml(searchKw)}">
+              </div>
+
+              <div class="hist-list">
                 ${loading
-                  ? '<div class="hist-empty">正在读取历史保存对话…</div>'
+                  ? '<div class="hist-empty">正在读取历史对话…</div>'
                   : (filtered.length
                     ? filtered.map((c) => {
                       const isRenaming = renamingFile === c.fileName;
                       const isMenuOpen = openMenuFile === c.fileName;
                       const metaParts = [];
-                      if (c.chatItems != null) metaParts.push(`${c.chatItems} 条消息`);
+                      if (c.chatItems != null) metaParts.push(`${c.chatItems} 条`);
                       if (c.fileSize) metaParts.push(c.fileSize);
                       return `
-                        <article class="hist-chat-card ${c.isCurrent ? 'is-current' : ''}" data-open-file="${escHtml(c.bareName)}">
-                          <div class="hist-card-top">
-                            <img class="hist-card-av" src="${escHtml(meta.thumb)}" alt="" loading="lazy">
-                            ${isRenaming ? `
-                              <div class="hist-rename-row" style="flex:1;min-width:0;">
-                                <input class="hist-inp" id="hl-ren-inp" style="height:30px;font-size:12.5px;" value="${escHtml(renameDraft)}">
-                                <button type="button" class="hist-pill-btn accent" data-ren-ok="${escHtml(c.fileName)}">保存</button>
-                                <button type="button" class="hist-pill-btn" data-ren-cancel="1">取消</button>
-                              </div>
-                            ` : `
-                              <div class="hist-card-name-wrap">
-                                <div class="hist-card-name">${escHtml(c.bareName)}</div>
-                                ${c.isCurrent ? '<span class="hist-cur-badge">当前</span>' : ''}
+                        <div class="hist-row ${c.isCurrent ? 'is-current' : ''}" data-open-file="${escHtml(c.bareName)}">
+                          ${isRenaming ? `
+                            <div class="hist-ren-row">
+                              <input class="hist-inp" id="hl-ren-inp" style="height:28px;font-size:12px;" value="${escHtml(renameDraft)}">
+                              <button type="button" class="hist-mini-act pri" data-ren-ok="${escHtml(c.fileName)}">保存</button>
+                              <button type="button" class="hist-mini-act" data-ren-cancel="1">取消</button>
+                            </div>
+                          ` : `
+                            <div class="hist-row-top">
+                              <div class="hist-row-title-wrap">
+                                <span class="hist-row-name">${escHtml(c.bareName)}</span>
+                                ${c.isCurrent ? '<span class="hist-cur-tag">当前</span>' : ''}
                               </div>
                               <button type="button" class="hist-more-btn ${isMenuOpen ? 'open' : ''}" data-more-file="${escHtml(c.fileName)}" aria-label="更多操作">⋮</button>
-                            `}
-                          </div>
+                            </div>
+                          `}
                           ${isMenuOpen ? `
-                            <div class="hist-card-menu" data-card-menu="1">
-                              <button type="button" data-act="rename" data-file="${escHtml(c.fileName)}" data-bare="${escHtml(c.bareName)}">✏️ 重命名对话</button>
+                            <div class="hist-row-menu" data-card-menu="1">
+                              <button type="button" data-act="rename" data-file="${escHtml(c.fileName)}" data-bare="${escHtml(c.bareName)}">✏️ 重命名</button>
+                              <button type="button" data-act="fav" data-file="${escHtml(c.fileName)}" data-bare="${escHtml(c.bareName)}">★ 收藏到首页</button>
                               <button type="button" data-act="export" data-file="${escHtml(c.fileName)}" data-bare="${escHtml(c.bareName)}">⬇ 导出存档</button>
                               <button type="button" class="danger" data-act="delete" data-file="${escHtml(c.fileName)}" data-bare="${escHtml(c.bareName)}">🗑️ 删除对话</button>
                             </div>
                           ` : ''}
-                          <div class="hist-preview-box">${escHtml(c.preview)}</div>
-                          <div class="hist-card-foot">
-                            <span>${escHtml(metaParts.join(' · ') || '点击切换此存档')}</span>
+                          <div class="hist-row-preview">${escHtml(c.preview)}</div>
+                          <div class="hist-row-meta">
+                            <span>${escHtml(metaParts.join(' · ') || '点击切换')}</span>
                             <span>${escHtml(c.dateText)}</span>
                           </div>
-                        </article>
+                        </div>
                       `;
                     }).join('')
-                    : '<div class="hist-empty">没有找到符合条件的历史对话<br><span style="font-size:11.5px;opacity:0.75;">可点击右上角「+ 新对话」或「导入」</span></div>')}
+                    : '<div class="hist-empty">没有找到符合条件的历史对话</div>')}
               </div>
-            </section>
+            </aside>
           </div>
         `;
 
+        const newList = historyShadow.querySelector('.hist-list');
+        if (newList && savedScroll) newList.scrollTop = savedScroll;
+
+        // 关闭与模式切换
         historyShadow.querySelector('[data-close]').addEventListener('click', closeAllPopovers);
-        historyShadow.querySelector('#hl-close').addEventListener('click', closeAllPopovers);
+        historyShadow.querySelector('#hl-close').addEventListener('click', (e) => { e.stopPropagation(); closeAllPopovers(); });
+        historyShadow.querySelector('#hl-mode-toggle').addEventListener('click', (e) => {
+          e.stopPropagation();
+          viewMode = viewMode === 'sidebar' ? 'float' : 'sidebar';
+          floatPos = null;
+          saveHistViewMode(viewMode);
+          paint();
+        });
+
+        // 悬浮窗模式支持标题栏拖动
+        if (viewMode === 'float') {
+          const handle = historyShadow.querySelector('#hist-drag-handle');
+          const drawer = historyShadow.querySelector('#hist-drawer');
+          if (handle && drawer) {
+            handle.addEventListener('pointerdown', (e) => {
+              if (e.target && e.target.closest && e.target.closest('button')) return;
+              const rect = drawer.getBoundingClientRect();
+              const startX = e.clientX;
+              const startY = e.clientY;
+              const origL = rect.left;
+              const origT = rect.top;
+              drawer.style.left = `${origL}px`;
+              drawer.style.top = `${origT}px`;
+              const onMove = (mv) => {
+                const vw = P.innerWidth || 390;
+                const vh = P.innerHeight || 700;
+                const nl = Math.max(6, Math.min(vw - rect.width - 6, origL + (mv.clientX - startX)));
+                const nt = Math.max(6, Math.min(vh - 60, origT + (mv.clientY - startY)));
+                floatPos = { left: Math.round(nl), top: Math.round(nt) };
+                drawer.style.left = `${floatPos.left}px`;
+                drawer.style.top = `${floatPos.top}px`;
+              };
+              const onUp = () => {
+                P.removeEventListener('pointermove', onMove);
+                P.removeEventListener('pointerup', onUp);
+                P.removeEventListener('pointercancel', onUp);
+              };
+              P.addEventListener('pointermove', onMove);
+              P.addEventListener('pointerup', onUp);
+              P.addEventListener('pointercancel', onUp);
+            });
+          }
+        }
+
+        // 顶部 4 个快捷操作
         historyShadow.querySelector('#hl-new').addEventListener('click', () => {
           closeAllPopovers();
           startNewSTChat();
         });
+        historyShadow.querySelector('#hl-save-toggle').addEventListener('click', () => {
+          saveBoxOpen = !saveBoxOpen;
+          paint();
+          if (saveBoxOpen) {
+            const si = historyShadow.querySelector('#hl-save-inp');
+            if (si) si.focus();
+          }
+        });
         historyShadow.querySelector('#hl-import').addEventListener('click', () => {
           const fileInp = D.getElementById('chat_import_file');
-          if (fileInp) {
-            closeAllPopovers();
-            fileInp.click();
-            return;
-          }
+          if (fileInp) { closeAllPopovers(); fileInp.click(); return; }
           closeAllPopovers();
           const optChat = D.getElementById('option_select_chat');
           if (optChat) optChat.click();
@@ -2981,6 +2948,50 @@ export function initCoreLens() {
           if (optChat) optChat.click();
         });
 
+        // 原地「保存并新开」控件事件
+        const saveInp = historyShadow.querySelector('#hl-save-inp');
+        if (saveInp) saveInp.addEventListener('input', () => { saveNameDraft = saveInp.value; });
+        const saveFav = historyShadow.querySelector('#hl-save-fav');
+        if (saveFav) saveFav.addEventListener('click', () => { saveAlsoFav = !saveAlsoFav; paint(); });
+        const saveCancel = historyShadow.querySelector('#hl-save-cancel');
+        if (saveCancel) saveCancel.addEventListener('click', () => { saveBoxOpen = false; paint(); });
+        const saveGo = historyShadow.querySelector('#hl-save-go');
+        if (saveGo) {
+          saveGo.addEventListener('click', async () => {
+            if (savingBusy) return;
+            const customName = saveNameDraft.trim().replace(/[\\/:*?"<>|]/g, '_');
+            savingBusy = true;
+            paint();
+            try {
+              const ctx = getSTContext();
+              if (ctx && typeof ctx.saveChat === 'function') await ctx.saveChat();
+              if (customName && meta.currentChat && customName !== meta.currentChat) {
+                const resp = await P.fetch('/api/chats/rename', {
+                  method: 'POST',
+                  headers: getSTHeaders(),
+                  body: JSON.stringify({
+                    is_group: meta.isGroup,
+                    avatar_url: meta.avatar,
+                    original_file: ensureJsonl(meta.currentChat),
+                    renamed_file: ensureJsonl(customName),
+                  }),
+                });
+                if (!resp.ok) notify('重命名未成功，已按原名保存当前对话', true);
+              }
+              if (saveAlsoFav && P.__lensOS && P.__lensOS.modules && P.__lensOS.modules.homeHub && typeof P.__lensOS.modules.homeHub.bookmarkCurrentChat === 'function') {
+                try { P.__lensOS.modules.homeHub.bookmarkCurrentChat(); } catch (_) {}
+              }
+              closeAllPopovers();
+              await startNewSTChat();
+            } catch (err) {
+              savingBusy = false;
+              notify('保存并开启新对话失败：' + (err && err.message ? err.message : String(err)), true);
+              paint();
+            }
+          });
+        }
+
+        // 搜索框
         const sInp = historyShadow.querySelector('#hl-search');
         if (sInp) {
           sInp.addEventListener('input', () => {
@@ -2992,8 +3003,8 @@ export function initCoreLens() {
           });
         }
 
-        // 点击卡片外部区域收起 card ⋮ 菜单
-        historyShadow.querySelector('.hist-sheet').addEventListener('click', (e) => {
+        // 点击空白处收起行内 ⋮ 菜单
+        historyShadow.querySelector('#hist-drawer').addEventListener('click', (e) => {
           if (!openMenuFile) return;
           if (e.target && e.target.closest && (e.target.closest('[data-card-menu]') || e.target.closest('[data-more-file]'))) return;
           openMenuFile = '';
@@ -3012,7 +3023,7 @@ export function initCoreLens() {
           });
         });
 
-        // 重命名输入与确认
+        // 原地重命名
         const renInp = historyShadow.querySelector('#hl-ren-inp');
         if (renInp) {
           renInp.focus();
@@ -3020,24 +3031,14 @@ export function initCoreLens() {
           renInp.addEventListener('input', () => { renameDraft = renInp.value; });
         }
         const renCancel = historyShadow.querySelector('[data-ren-cancel]');
-        if (renCancel) {
-          renCancel.addEventListener('click', (e) => {
-            e.stopPropagation();
-            renamingFile = '';
-            paint();
-          });
-        }
+        if (renCancel) renCancel.addEventListener('click', (e) => { e.stopPropagation(); renamingFile = ''; paint(); });
         const renOk = historyShadow.querySelector('[data-ren-ok]');
         if (renOk) {
           renOk.addEventListener('click', async (e) => {
             e.stopPropagation();
             const origFile = renOk.getAttribute('data-ren-ok');
             const cleanNew = renameDraft.trim().replace(/[\\/:*?"<>|]/g, '_');
-            if (!cleanNew || cleanNew === stripJsonl(origFile)) {
-              renamingFile = '';
-              paint();
-              return;
-            }
+            if (!cleanNew || cleanNew === stripJsonl(origFile)) { renamingFile = ''; paint(); return; }
             try {
               const resp = await P.fetch('/api/chats/rename', {
                 method: 'POST',
@@ -3060,7 +3061,7 @@ export function initCoreLens() {
           });
         }
 
-        // ⋮ 子菜单动作：重命名 / 导出 / 删除
+        // ⋮ 子菜单动作：重命名 / 收藏到首页 / 导出 / 删除
         historyShadow.querySelectorAll('[data-act]').forEach((b) => {
           b.addEventListener('click', async (e) => {
             e.preventDefault();
@@ -3068,11 +3069,34 @@ export function initCoreLens() {
             const act = b.getAttribute('data-act');
             const fileName = b.getAttribute('data-file');
             const bare = b.getAttribute('data-bare');
+            const foundChat = chats.find((x) => x.fileName === fileName);
             openMenuFile = '';
 
             if (act === 'rename') {
               renamingFile = fileName;
               renameDraft = bare;
+              paint();
+              return;
+            }
+            if (act === 'fav') {
+              const hhMod = P.__lensOS && P.__lensOS.modules && P.__lensOS.modules.homeHub;
+              if (hhMod && typeof hhMod.toggleFavChatItem === 'function') {
+                const key = meta.isGroup ? `group:${meta.groupId}|${bare}` : `char:${meta.avatar}|${bare}`;
+                hhMod.toggleFavChatItem({
+                  key,
+                  type: meta.isGroup ? 'group' : 'char',
+                  avatar: meta.avatar,
+                  groupId: meta.groupId,
+                  charName: meta.name,
+                  chatName: bare,
+                  file: bare,
+                  preview: (foundChat && foundChat.preview ? foundChat.preview : '').slice(0, 80),
+                  date: (foundChat && foundChat.dateText) || '',
+                  thumb: meta.thumb,
+                });
+              } else {
+                notify('收藏模块未就绪', true);
+              }
               paint();
               return;
             }
@@ -3103,10 +3127,7 @@ export function initCoreLens() {
               return;
             }
             if (act === 'delete') {
-              if (!P.confirm(`确定要永久删除对话「${bare}」吗？此操作无法撤销。`)) {
-                paint();
-                return;
-              }
+              if (!P.confirm(`确定要永久删除对话「${bare}」吗？此操作无法撤销。`)) { paint(); return; }
               try {
                 const url = meta.isGroup ? '/api/chats/group/delete' : '/api/chats/delete';
                 const body = meta.isGroup
@@ -3124,12 +3145,12 @@ export function initCoreLens() {
           });
         });
 
-        // 点击卡片直接切换至该历史对话
-        historyShadow.querySelectorAll('[data-open-file]').forEach((cardEl) => {
-          cardEl.addEventListener('click', async (e) => {
+        // 点击列表项直接切换历史对话
+        historyShadow.querySelectorAll('[data-open-file]').forEach((rowEl) => {
+          rowEl.addEventListener('click', async (e) => {
             if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('input') || e.target.closest('[data-card-menu]'))) return;
             if (renamingFile) return;
-            const bare = cardEl.getAttribute('data-open-file');
+            const bare = rowEl.getAttribute('data-open-file');
             if (!bare) return;
             const ctx = getSTContext();
             closeAllPopovers();
@@ -4377,7 +4398,7 @@ export function initCoreLens() {
         HOST_STYLE_ID, NATIVE_BG_STYLE_ID, CUSTOM_FONT_STYLE_ID,
         'mufy-v42-webfont-link', 'mufy-bg-layer', 'mufy-bg-vignette',
         'mufy-top-stack', 'mufy-api-row', 'mufy-ext-menu-v42',
-        'mufy-studio-host-v42', 'mufy-bg-host-v43', 'mufy-api-host-v42'
+        'mufy-studio-host-v42', 'mufy-bg-host-v43', 'mufy-api-host-v42', 'mufy-history-host-v45'
       ].forEach((id) => {
         const el = D.getElementById(id);
         if (el) el.remove();

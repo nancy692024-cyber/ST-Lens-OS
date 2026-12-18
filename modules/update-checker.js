@@ -6,7 +6,7 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.5.4';
+export const CURRENT_VERSION = '2.5.5';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
@@ -15,6 +15,16 @@ const STORAGE_KEY = 'lens_os_update_prefs_v3';
 const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却，仓库有任意文件提交都能快速提示
 
 export const CHANGELOG = [
+  {
+    version: '2.5.5',
+    date: '2026-12-18',
+    title: '历史对话重构为侧边栏/悬浮窗双模式 · 修复首页传图重复卡 Bug',
+    items: [
+      '重写聊天页右上角 💬 历史对话：默认改为纯黑毛玻璃「右侧滑出侧边栏」，顶部一键可切换为「可拖动精致悬浮窗」（自动记忆偏好）。',
+      '紧凑单行时间线列表一屏可见 5~6 条历史记录，顶部集成「+ 新对话 / 原地存并新开 / 导入 / 原生」，每条支持 ⋮ 重命名、一键收藏到首页、导出与删除。',
+      '修复首页角色卡在上传图片后同时出现「有图 + 无图问号」两张重复卡的 Bug：新增头像防缓存刷新、同内容重复卡自动合并（优先显示带图立绘）、并在详情弹窗提供一键清理残留无图副本按钮。',
+    ],
+  },
   {
     version: '2.5.4',
     date: '2026-12-18',

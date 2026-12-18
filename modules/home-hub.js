@@ -75,6 +75,8 @@ const DETAIL_MODAL_CSS = `
   .hero-scrim {
     position: absolute;
     inset: 0;
+    z-index: 1;
+    pointer-events: none;
     background: linear-gradient(to bottom, rgba(16,16,24,0.15) 0%, rgba(24,23,34,0.98) 100%);
     display: flex;
     flex-direction: column;
@@ -86,16 +88,24 @@ const DETAIL_MODAL_CSS = `
     position: absolute;
     top: 10px;
     right: 10px;
-    width: 32px;
-    height: 32px;
+    z-index: 5;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
-    border: none;
-    background: rgba(14, 14, 20, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(14, 14, 20, 0.76);
     color: #fff;
-    font-size: 16px;
+    font-size: 18px;
+    line-height: 1;
     cursor: pointer;
+    touch-action: manipulation;
+    pointer-events: auto;
     display: grid;
     place-items: center;
+  }
+  .close-x:active {
+    transform: scale(0.92);
+    background: rgba(134, 104, 235, 0.45);
   }
   .title { font-size: 18px; font-weight: 700; color: #fff; }
   .author { font-size: 12px; color: var(--lens-accent-hi, #cbbdff); }
@@ -257,6 +267,9 @@ export function initHomeHub() {
   let sortMenuOpen = false;
   let charPage = 1;
   let lastCharsSig = '';
+  let avatarCacheVer = Date.now();
+  const preferredRealAvatarByFp = new Map();
+  const placeholderAvatarSet = new Set();
   let favSearch = '';
   let sortMode = false;
   let randomSeedMap = new Map();
@@ -279,16 +292,43 @@ export function initHomeHub() {
     try { P.localStorage.setItem(PLAZA_PREF_KEY, JSON.stringify(plazaPrefs)); } catch (_) {}
   }
 
-  function getAvatarThumb(avatarFile) {
+  function getAvatarThumb(avatarFile, verTag) {
     if (!avatarFile) return '';
-    try { return new URL('/thumbnail?type=avatar&file=' + encodeURIComponent(avatarFile), P.location.href).href; }
-    catch (_) { return '/thumbnail?type=avatar&file=' + encodeURIComponent(avatarFile); }
+    const v = verTag ? `&v=${encodeURIComponent(String(verTag))}` : '';
+    try { return new URL('/thumbnail?type=avatar&file=' + encodeURIComponent(avatarFile) + v, P.location.href).href; }
+    catch (_) { return '/thumbnail?type=avatar&file=' + encodeURIComponent(avatarFile) + v; }
   }
 
-  function getFullCardUrl(avatarFile) {
+  function getFullCardUrl(avatarFile, verTag) {
     if (!avatarFile) return '';
-    try { return new URL('/characters/' + encodeURIComponent(avatarFile), P.location.href).href; }
-    catch (_) { return '/characters/' + encodeURIComponent(avatarFile); }
+    const v = verTag ? `?v=${encodeURIComponent(String(verTag))}` : '';
+    try { return new URL('/characters/' + encodeURIComponent(avatarFile) + v, P.location.href).href; }
+    catch (_) { return '/characters/' + encodeURIComponent(avatarFile) + v; }
+  }
+
+  function isLikelyPlaceholderImage(imgEl) {
+    try {
+      if (!imgEl || !imgEl.complete || !imgEl.naturalWidth || !imgEl.naturalHeight) return false;
+      const cv = D.createElement('canvas');
+      cv.width = 24;
+      cv.height = 24;
+      const c2d = cv.getContext('2d', { willReadFrequently: true });
+      if (!c2d) return false;
+      c2d.drawImage(imgEl, 0, 0, 24, 24);
+      const px = c2d.getImageData(0, 0, 24, 24).data;
+      let satCount = 0;
+      const buckets = new Set();
+      for (let k = 0; k < px.length; k += 4) {
+        const r = px[k], g = px[k + 1], b = px[k + 2];
+        const diff = Math.max(r, g, b) - Math.min(r, g, b);
+        if (diff > 28) satCount++;
+        buckets.add(((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5));
+      }
+      // ST 默认 ? 剪影图几乎无高饱和像素且色块极少
+      return satCount <= 8 && buckets.size <= 14;
+    } catch (_) {
+      return false;
+    }
   }
 
   function cleanFileName(f) {
@@ -322,7 +362,17 @@ export function initHomeHub() {
   function getAllCharacterCards() {
     const ctx = getSTContext();
     const chars = ctx && Array.isArray(ctx.characters) ? ctx.characters : [];
-    const list = [];
+
+    // 采集酒馆原列表当前存在的 chid，用于过滤掉内存里的过期幽灵项
+    const domChidSet = new Set();
+    D.querySelectorAll('#rm_print_characters_block .character_select[chid]').forEach((el) => {
+      const idNum = Number(el.getAttribute('chid'));
+      if (Number.isFinite(idNum)) domChidSet.add(idNum);
+    });
+    const hasDomIndex = domChidSet.size > 0;
+
+    // Step 1: 构造基础列表并按 avatar 严格去重
+    const byAvatar = new Map();
     for (let i = 0; i < chars.length; i++) {
       const ch = chars[i];
       if (!ch || !ch.avatar || ch.avatar === 'none') continue;
@@ -331,12 +381,23 @@ export function initHomeHub() {
       else if (ch.data && Array.isArray(ch.data.tags) && ch.data.tags.length) tags = ch.data.tags.slice();
       const rawCreator = (ch.creator || (ch.data && ch.data.creator) || '').trim();
       const creator = rawCreator || '本地角色';
-      const notes = (ch.data && ch.data.creator_notes) || '';
-      const desc = ch.description || (ch.data && ch.data.description) || '';
-      const firstMes = ch.first_mes || (ch.data && ch.data.first_mes) || '';
+      const notes = String((ch.data && ch.data.creator_notes) || '').trim();
+      const desc = String(ch.description || (ch.data && ch.data.description) || '').trim();
+      const firstMes = String(ch.first_mes || (ch.data && ch.data.first_mes) || '').trim();
       const summary = cleanSummaryText(notes || desc || firstMes) || '点击查看角色详情与开场白';
       const addedAt = Number(ch.date_added || ch.create_date || 0) || i;
-      list.push({
+      const editedAt = Number(ch.date_last_edit || ch.date_last_chat || 0) || 0;
+      const verTag = `${editedAt || addedAt || 0}_${avatarCacheVer}`;
+      const inDom = !hasDomIndex || domChidSet.has(i);
+      const isDefaultAv = /(?:^|\/)(?:ai4|default-user|unknown|placeholder)\.(?:png|webp|jpg)$/i.test(ch.avatar);
+
+      // 内容指纹：仅当有实质正文（>=20字）时才用于合并「同一张卡因传图产生的无图/有图重复项」
+      const contentBody = (notes + '|' + desc + '|' + firstMes).replace(/\s+/g, '');
+      const contentFp = contentBody.length >= 20
+        ? `${(ch.name || '').trim()}|${creator}|${tags.join(',')}|${contentBody.slice(0, 180)}|${contentBody.length}`
+        : '';
+
+      const item = {
         chid: i,
         raw: ch,
         avatar: ch.avatar,
@@ -344,15 +405,75 @@ export function initHomeHub() {
         creator,
         tags,
         summary,
-        firstMes: String(firstMes || '').trim(),
-        notes: String(notes || desc || '').trim(),
+        firstMes,
+        notes: notes || desc,
         starred: isCharFavorited(ch),
         addedAt,
-        fullUrl: getFullCardUrl(ch.avatar),
-        thumbUrl: getAvatarThumb(ch.avatar),
-      });
+        editedAt,
+        inDom,
+        isDefaultAv,
+        contentFp,
+        dupAvatars: [],
+        fullUrl: getFullCardUrl(ch.avatar, verTag),
+        thumbUrl: getAvatarThumb(ch.avatar, verTag),
+      };
+
+      const prev = byAvatar.get(ch.avatar);
+      if (!prev || (item.inDom && !prev.inDom) || item.editedAt > prev.editedAt || item.chid > prev.chid) {
+        byAvatar.set(ch.avatar, item);
+      }
     }
-    return list;
+
+    // Step 2: 合并「内容 100% 相同」的传图/无图重复副本（绝不误合并不同改版卡）
+    const fpGroups = new Map();
+    const singles = [];
+    for (const item of byAvatar.values()) {
+      if (!item.contentFp) {
+        singles.push(item);
+        continue;
+      }
+      if (!fpGroups.has(item.contentFp)) fpGroups.set(item.contentFp, []);
+      fpGroups.get(item.contentFp).push(item);
+    }
+
+    const scoreCandidate = (c, preferredAv) => {
+      let s = 0;
+      if (preferredAv && c.avatar === preferredAv) s += 10000;
+      if (!c.isDefaultAv && !placeholderAvatarSet.has(c.avatar)) s += 5000;
+      if (c.inDom) s += 1000;
+      if (c.starred) s += 300;
+      if (c.editedAt > 0) s += 200;
+      return s;
+    };
+
+    const result = singles.slice();
+    for (const [fp, group] of fpGroups.entries()) {
+      if (group.length === 1) {
+        result.push(group[0]);
+        continue;
+      }
+      const prefAv = preferredRealAvatarByFp.get(fp) || '';
+      group.sort((a, b) => {
+        const diff = scoreCandidate(b, prefAv) - scoreCandidate(a, prefAv);
+        if (diff !== 0) return diff;
+        if (b.editedAt !== a.editedAt) return b.editedAt - a.editedAt;
+        if (b.addedAt !== a.addedAt) return b.addedAt - a.addedAt;
+        return b.chid - a.chid;
+      });
+      const primary = group[0];
+      primary.starred = group.some((x) => x.starred);
+      primary.addedAt = Math.max(...group.map((x) => x.addedAt));
+      primary.dupAvatars = group.slice(1).map((x) => ({
+        chid: x.chid,
+        avatar: x.avatar,
+        name: x.name,
+        fullUrl: x.fullUrl,
+        thumbUrl: x.thumbUrl,
+      }));
+      result.push(primary);
+    }
+
+    return result;
   }
 
   function collectPopularTags(cards) {
@@ -674,15 +795,21 @@ export function initHomeHub() {
           <div class="card" role="dialog" aria-label="${escHtml(card.name)}">
             <div class="hero">
               <img src="${escHtml(card.fullUrl)}" data-fb="${escHtml(card.thumbUrl)}" alt="">
-              <button type="button" class="close-x" id="d-close" aria-label="关闭">×</button>
               <div class="hero-scrim">
                 <div class="title">${escHtml(card.name)}</div>
                 <div class="author">@${escHtml(card.creator)}</div>
               </div>
+              <button type="button" class="close-x" id="d-close" aria-label="关闭">×</button>
             </div>
             <div class="scroll-box">
               <div class="stack">
                 ${card.tags.length ? `<div class="tag-list">${card.tags.map((t) => `<span class="tag">${escHtml(t)}</span>`).join('')}</div>` : ''}
+                ${card.dupAvatars && card.dupAvatars.length ? `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-radius:11px;background:rgba(134,104,235,0.14);border:1px solid rgba(183,158,255,0.3);font-size:11.5px;color:#e6ddff;">
+                    <span>已自动合并 ${card.dupAvatars.length} 张无图/同内容重复副本</span>
+                    <button type="button" id="d-clean-dups" style="height:26px;padding:0 10px;border-radius:999px;border:1px solid rgba(248,113,113,0.45);background:rgba(239,68,68,0.18);color:#fecaca;font-size:11px;cursor:pointer;white-space:nowrap;">清理旧副本</button>
+                  </div>
+                ` : ''}
                 ${card.notes ? `<div><div class="sec-lbl">角色简介 / 作者附注</div><div class="text-box">${escHtml(card.notes.slice(0, 600))}</div></div>` : ''}
                 ${card.firstMes ? `<div><div class="sec-lbl">开场白预览</div><div class="text-box">${escHtml(cleanSummaryText(card.firstMes).slice(0, 500))}</div></div>` : ''}
               </div>
@@ -700,10 +827,41 @@ export function initHomeHub() {
       const img = sr.querySelector('img[data-fb]');
       if (img) img.addEventListener('error', () => { const fb = img.getAttribute('data-fb'); if (fb && img.src !== fb) img.src = fb; });
       sr.querySelector('.veil').addEventListener('click', (e) => { if (e.target.getAttribute('data-close') === '1') closeModal(); });
-      sr.querySelector('#d-close').addEventListener('click', closeModal);
+      sr.querySelector('#d-close').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); closeModal(); });
       sr.querySelector('#d-star').addEventListener('click', () => { toggleFavChar(card.raw); paint(); renderHomeHub(); });
       sr.querySelector('#d-edit').addEventListener('click', () => openCharacterInST(card.chid, card.avatar, card.name, true));
       sr.querySelector('#d-del').addEventListener('click', () => deleteCharacterInST(card.chid, card.avatar, card.name));
+      const cleanDupBtn = sr.querySelector('#d-clean-dups');
+      if (cleanDupBtn && card.dupAvatars && card.dupAvatars.length) {
+        cleanDupBtn.addEventListener('click', async () => {
+          if (!P.confirm(`确定要从酒馆删除「${card.name}」的 ${card.dupAvatars.length} 张旧无图/重复副本吗？（当前这张带图的完整角色卡会安全保留）`)) return;
+          const ctx = getSTContext();
+          let okCnt = 0;
+          for (const dup of card.dupAvatars) {
+            try {
+              const resp = await P.fetch('/api/characters/delete', {
+                method: 'POST',
+                headers: getRequestHeaders(),
+                body: JSON.stringify({ avatar_url: dup.avatar, delete_chats: false }),
+              });
+              if (resp && resp.ok) {
+                okCnt++;
+                if (ctx && Array.isArray(ctx.characters)) {
+                  const di = ctx.characters.findIndex((x) => x && x.avatar === dup.avatar);
+                  if (di !== -1) ctx.characters.splice(di, 1);
+                }
+              }
+            } catch (_) {}
+          }
+          if (ctx && typeof ctx.getCharacters === 'function') {
+            try { await ctx.getCharacters(); } catch (_) {}
+          }
+          card.dupAvatars = [];
+          notify(okCnt ? `已清理 ${okCnt} 张重复旧副本` : '清理未能完成，请刷新后重试', okCnt ? 'success' : 'warning');
+          paint();
+          renderHomeHub(true);
+        });
+      }
       sr.querySelector('#d-chat').addEventListener('click', () => openCharacterInST(card.chid, card.avatar, card.name, false));
     };
     paint();
@@ -987,7 +1145,7 @@ export function initHomeHub() {
         const gridHtml = shownCards.length
           ? `<div class="lens-card-grid ${plazaPrefs.cols > 0 || plazaPrefs.gap !== 10 ? 'lens-custom-grid' : ''}" data-cols="${effCols}" style="${gridStyle}">${shownCards.map((c) => `
               <article class="lens-char-card" data-open-detail="${escHtml(c.avatar)}">
-                <img class="lens-char-pic" src="${escHtml(c.fullUrl)}" data-fb="${escHtml(c.thumbUrl)}" alt="${escHtml(c.name)}" loading="lazy">
+                <img class="lens-char-pic" src="${escHtml(c.fullUrl)}" data-fb="${escHtml(c.thumbUrl)}" data-av="${escHtml(c.avatar)}" data-fp="${escHtml(c.contentFp)}" data-has-dups="${c.dupAvatars && c.dupAvatars.length ? '1' : '0'}" alt="${escHtml(c.name)}" loading="lazy">
                 ${plazaPrefs.showCreator ? `<div class="lens-char-creator">@${escHtml(c.creator)}</div>` : ''}
                 <button type="button" class="lens-char-star ${c.starred ? 'on' : ''}" data-star-av="${escHtml(c.avatar)}" aria-label="收藏">${c.starred ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}</button>
                 <div class="lens-char-scrim">
@@ -1061,6 +1219,26 @@ export function initHomeHub() {
           const fb = img.getAttribute('data-fb');
           if (fb && img.src !== fb) { img.removeAttribute('data-fb'); img.src = fb; }
         });
+        if (img.getAttribute('data-has-dups') === '1') {
+          const av = img.getAttribute('data-av') || '';
+          const fp = img.getAttribute('data-fp') || '';
+          const checkPlaceholder = () => {
+            if (!av || !fp || placeholderAvatarSet.has(av)) return;
+            if (isLikelyPlaceholderImage(img)) {
+              placeholderAvatarSet.add(av);
+              const found = allCards.find((x) => x.avatar === av);
+              if (found && found.dupAvatars && found.dupAvatars.length) {
+                const alt = found.dupAvatars.find((d) => !placeholderAvatarSet.has(d.avatar));
+                if (alt) {
+                  preferredRealAvatarByFp.set(fp, alt.avatar);
+                  renderHomeBody(wp);
+                }
+              }
+            }
+          };
+          if (img.complete && img.naturalWidth > 0) checkPlaceholder();
+          else img.addEventListener('load', checkPlaceholder, { once: true });
+        }
       });
       const sInp = body.querySelector('#lens-char-search');
       if (sInp) {
@@ -1442,11 +1620,20 @@ export function initHomeHub() {
   const ctx = getSTContext();
   const boundEvents = [];
   if (ctx && ctx.eventSource && ctx.eventTypes) {
+    const onCharEdited = () => {
+      avatarCacheVer = Date.now();
+      placeholderAvatarSet.clear();
+      preferredRealAvatarByFp.clear();
+      lastCharsSig = '';
+      if (dead) return;
+      P.setTimeout(() => { if (!dead) renderHomeHub(true); }, 180);
+    };
     ['CHAT_CHANGED', 'APP_READY', 'CHARACTER_EDITED', 'CHARACTER_PAGE_LOADED', 'CHARACTER_DELETED'].forEach((evName) => {
       const ev = ctx.eventTypes[evName];
       if (ev) {
-        ctx.eventSource.on(ev, scheduleSync);
-        boundEvents.push([ev, scheduleSync]);
+        const handler = evName === 'CHARACTER_EDITED' ? onCharEdited : scheduleSync;
+        ctx.eventSource.on(ev, handler);
+        boundEvents.push([ev, handler]);
       }
     });
   }
@@ -1493,7 +1680,7 @@ export function initHomeHub() {
     if (P[INSTANCE] && P[INSTANCE].destroy === destroy) delete P[INSTANCE];
   }
 
-  const api = { destroy, refresh: renderHomeHub, bookmarkCurrentChat, openCharDetailModal };
+  const api = { destroy, refresh: renderHomeHub, bookmarkCurrentChat, toggleFavChatItem: (info) => { const on = toggleFavChat(info); renderHomeHub(true); return on; }, openCharDetailModal };
   P[INSTANCE] = api;
   mountExtensionsBookmarkBtn();
   renderHomeHub();
