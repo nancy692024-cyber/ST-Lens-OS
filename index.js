@@ -1,5 +1,5 @@
 /* =========================================================================
- * 透镜前端重构插件 (Lens OS) v2.7.1 — SillyTavern 原生扩展插件入口（极速懒加载架构）
+ * 透镜前端重构插件 (Lens OS) v2.7.2 — SillyTavern 原生扩展插件入口（极速懒加载架构）
  * 整合：沉浸暗幕主题 + 透镜全局脚本 + 原版 ☰ 中控台 + 预设悬浮窗 + 楼层折叠胶囊 + 纯净首页角色卡中心
  * 工坊 01~07（按需懒加载，不拖慢启动）：
  *   01 新手 & 平台迁移保姆指南 · 02 提示词透视与 AI 原始回复 · 03 智能导入与内置预设
@@ -15,7 +15,7 @@ import { initCoreLens } from './modules/core-lens.js';
 import { initPresetFloat } from './modules/preset-float.js';
 import { initHomeHub } from './modules/home-hub.js';
 
-const CURRENT_VERSION = '2.7.1';
+const CURRENT_VERSION = '2.7.2';
 
 function scheduleIdle(P, fn, delayMs = 120) {
   P.setTimeout(() => {

@@ -6,7 +6,7 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.7.1';
+export const CURRENT_VERSION = '2.7.2';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
@@ -15,6 +15,16 @@ const STORAGE_KEY = 'lens_os_update_prefs_v4';
 const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却
 
 export const CHANGELOG = [
+  {
+    version: '2.7.2',
+    date: '2026-12-18',
+    title: '完整找回并升级「🛡️ 护航」独立页签（卡原生思考 · 防路由 · 输入转义 · 流式防截断）',
+    items: [
+      '在「✦ 透镜预设 & 护航悬浮窗」恢复第 4 页签「🛡️ 护航·N」（同步显示当前已开启护航项数量），完整融合双马尾 v5.5.4 四大核心护航引擎（modules/escort-guard.js）。',
+      '① 卡掉思维链/原生思考（禁止/跟随/允许 + 强度参数 + 算力档位 + Session-ID 盐）；② 防路由与破甲（1档特征清洗 / 2档清洗+System降权合并 + 破甲温和化）；③ 输入转义（四档紧凑码点 ⟦U:HEX⟧ / 一档 JSON \u / 二档断词 ¦ + 范围自选 + 输出端流式实时无感还原）；④ 流式防截断（15s SSE 心跳保活+优雅收尾 / 加强尾置 <xxs_postscript> 校验并输出零闪烁剥离 + 断流超时止损）。',
+      '内置 4 套一键护航快捷档位与独立双马尾插件自动共存让位开关；完整保留 v2.7.1 全部修复（高清角色卡、世界书真删不跳顶、条目页不压扁、思维链独立拆分与卡面驱动顺排）。',
+    ],
+  },
   {
     version: '2.7.1',
     date: '2026-12-18',

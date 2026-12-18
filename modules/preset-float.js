@@ -1,4 +1,4 @@
-/* Lens OS Module: Preset & Thinking Floating Console v2.7.1
+/* Lens OS Module: Preset & Thinking Floating Console v2.7.2
  * 透明无底框独立悬浮图标（8款可选） + 视口完美居中悬浮窗 + 禁止原生思考 + 一键切换第二人称Airp/第三人称小说 + 喵预设快切 + 自定义方案保存
  */
 import {
@@ -9,15 +9,13 @@ import {
   registerShadowRoot,
   unregisterShadowRoot,
 } from './shared.js';
+import { createEscortGuard, ESCORT_PROFILES } from './escort-guard.js';
 
 const PREFS_KEY = 'lens_preset_float_prefs_v3';
 const LEGACY_PREFS_KEY_V2 = 'lens_preset_float_prefs_v2';
 const LEGACY_PREFS_KEY = 'lens_preset_float_prefs_v1';
 const SCHEMES_KEY = 'lens_preset_custom_schemes_v1';
 const FAB_POS_KEY = 'lens_preset_fab_pos_v1';
-const FETCH_MARK = '__lensThinkGuardFetchV1__';
-const CHAT_ENDPOINT_RX = /(?:\/api\/backends\/(?:chat-completions|text-completions)\/generate|\/chat\/completions|(?:\/api)?\/v1\/responses|:(?:streamG|g)enerateContent)(?:\?|$)/;
-const NATIVE_THINK_FORBID_HEADER = 'SPECIAL INSTRUCTION: silently thinking token budget: NONE. SKIP silently thinking.';
 
 // 8 款纯透明无底框独立悬浮图标（与预览图 1:1 一致）
 const FAB_ICONS = [
@@ -608,8 +606,8 @@ const PANEL_SHADOW_CSS = `
   .tabs {
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
     margin: 8px 12px 6px;
     padding: 3px;
     border-radius: 999px;
@@ -618,14 +616,17 @@ const PANEL_SHADOW_CSS = `
   }
   .tab {
     height: 29px;
+    padding: 0 4px;
     border: none;
     border-radius: 999px;
     background: transparent;
-    color: rgba(196, 198, 220, 0.8);
-    font-size: 12px;
+    color: rgba(196, 198, 220, 0.82);
+    font-size: 11.5px;
     font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .tab.active {
     background: linear-gradient(95deg, #8668eb, #7357db);
@@ -1055,245 +1056,9 @@ export function initPresetFloat() {
   }
 
   // =========================================================================
-  // 1. 禁止原生思考 Fetch 拦截器（零开销同步直通非聊天请求 + 严格绑定 P）
+  // 1. 护航引擎（卡原生思考 + 防路由 + 输入转义 + 流式防截断）
   // =========================================================================
-  function mergeForbidEffortIntoIncludeBody(raw, effort) {
-    const eff = String(effort || 'minimal');
-    const src = typeof raw === 'string' ? raw.trim() : '';
-    if (!src) return JSON.stringify({ reasoning_effort: eff });
-    if (src.startsWith('{')) {
-      try {
-        const obj = JSON.parse(src);
-        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
-          obj.reasoning_effort = eff;
-          return JSON.stringify(obj);
-        }
-      } catch (_) {}
-    }
-    if (src.startsWith('[')) return src;
-    const kept = src.split(/\r?\n/).filter((line) => !/^reasoning_effort\s*:/i.test(line));
-    kept.push(`reasoning_effort: ${eff}`);
-    return kept.join('\n');
-  }
-
-  function patchHeaderLine(rawText, mode) {
-    let text = String(rawText ?? '');
-    const bareEffortRx = /^SPECIAL INSTRUCTION:\s*think silently if needed\.\s*(?:EFFORT LEVEL:\s*[0-9.]+\.\s*)?[^\r\n]*[ \t]*(?:\r?\n|$)/gmi;
-    const skipThinkRx = /^SPECIAL INSTRUCTION:\s*silently thinking token budget:\s*NONE\.\s*SKIP silently thinking\.[ \t]*(?:\r?\n|$)/gmi;
-    if (mode === 'forbid') {
-      text = text.replace(bareEffortRx, '');
-      if (!skipThinkRx.test(text)) {
-        text = text ? `${NATIVE_THINK_FORBID_HEADER}\n${text.replace(/^\r?\n/, '')}` : NATIVE_THINK_FORBID_HEADER;
-      }
-      return text;
-    }
-    if (mode === 'allow') {
-      text = text
-        .replace(skipThinkRx, '')
-        .replace(/(?:禁止|关闭|跳过|停止|不许|不要进行)原生思考/g, '保持简明前置构思');
-      return text;
-    }
-    return text;
-  }
-
-  function patchFirstSystemMessage(messages, mode) {
-    if (!Array.isArray(messages) || !messages.length) return;
-    let target = messages.find((m) => m && String(m.role || '').toLowerCase() === 'system');
-    if (!target && mode === 'forbid') {
-      target = { role: 'system', content: NATIVE_THINK_FORBID_HEADER };
-      messages.unshift(target);
-      return;
-    }
-    if (!target) return;
-    if (typeof target.content === 'string') {
-      target.content = patchHeaderLine(target.content, mode);
-    } else if (Array.isArray(target.content)) {
-      const idx = target.content.findIndex((p) => typeof p === 'string' || (p && typeof p.text === 'string'));
-      if (idx >= 0) {
-        const p = target.content[idx];
-        if (typeof p === 'string') target.content[idx] = patchHeaderLine(p, mode);
-        else target.content[idx] = Object.assign({}, p, { text: patchHeaderLine(p.text, mode) });
-      } else if (mode === 'forbid') {
-        target.content = [{ type: 'text', text: NATIVE_THINK_FORBID_HEADER }, ...target.content];
-      }
-    }
-  }
-
-  function transformThinkingPayload(bodyObj) {
-    if (!bodyObj || typeof bodyObj !== 'object' || Array.isArray(bodyObj)) return null;
-    const mode = prefs.nativeThinkingMode;
-    if (mode === 'preset') return null;
-
-    const isGoogleNative = Array.isArray(bodyObj.contents) && bodyObj.contents.length > 0;
-    const hasMessages = Array.isArray(bodyObj.messages) && bodyObj.messages.length > 0;
-    if (!isGoogleNative && !hasMessages) return null;
-
-    const modelName = String(
-      bodyObj.model
-      || bodyObj.custom_model_id
-      || bodyObj.google_model
-      || bodyObj.openai_model
-      || ''
-    ).toLowerCase();
-    const srcLower = String(bodyObj.chat_completion_source || '').toLowerCase();
-    const isStBackend = !isGoogleNative && srcLower !== '';
-    const isGeminiModel = /gemini|argon|hydrogen|carbon|neon|3\.8f|g4|makersuite|vertex/.test(modelName + ' ' + srcLower);
-    const effChoice = prefs.forbidEffort === 'auto' ? 'minimal' : prefs.forbidEffort;
-
-    const cloned = Object.assign({}, bodyObj);
-
-    if (mode === 'forbid') {
-      if (isGoogleNative) {
-        cloned.generationConfig = Object.assign({}, cloned.generationConfig || {});
-        const prevTc = (cloned.generationConfig.thinkingConfig && typeof cloned.generationConfig.thinkingConfig === 'object')
-          ? Object.assign({}, cloned.generationConfig.thinkingConfig)
-          : {};
-        delete prevTc.thinkingBudget;
-        delete prevTc.thinking_budget;
-        delete prevTc.thinkingLevel;
-        delete prevTc.includeThoughts;
-        const levelOnly = /gemini[-_.\s]*(?:[3-9])|argon|hydrogen|carbon|neon/.test(modelName);
-        if (levelOnly) {
-          const canMinimal = /flash/.test(modelName) && prefs.forbidEffort !== 'low';
-          cloned.generationConfig.thinkingConfig = Object.assign(prevTc, {
-            thinkingLevel: canMinimal ? 'minimal' : 'low',
-            includeThoughts: false,
-          });
-        } else {
-          cloned.generationConfig.thinkingConfig = Object.assign(prevTc, {
-            thinkingBudget: /pro/.test(modelName) ? 128 : 0,
-            includeThoughts: false,
-          });
-        }
-        if (cloned.systemInstruction && Array.isArray(cloned.systemInstruction.parts) && cloned.systemInstruction.parts.length) {
-          cloned.systemInstruction = Object.assign({}, cloned.systemInstruction, {
-            parts: cloned.systemInstruction.parts.map((pt, i) => (
-              i === 0 && pt && typeof pt.text === 'string'
-                ? Object.assign({}, pt, { text: patchHeaderLine(pt.text, 'forbid') })
-                : pt
-            )),
-          });
-        } else {
-          cloned.systemInstruction = { parts: [{ text: NATIVE_THINK_FORBID_HEADER }] };
-        }
-      } else {
-        delete cloned.thinking;
-        delete cloned.thinking_budget;
-        delete cloned.thinkingBudget;
-        delete cloned.thinkingConfig;
-        if (isStBackend) {
-          cloned.include_reasoning = false;
-          cloned.request_thoughts = false;
-          cloned.show_thoughts = false;
-          if (isGeminiModel || prefs.forbidEffort !== 'auto') {
-            cloned.reasoning_effort = 'min';
-            if (srcLower === 'custom') {
-              cloned.custom_include_body = mergeForbidEffortIntoIncludeBody(cloned.custom_include_body, effChoice);
-            }
-          }
-        } else if (isGeminiModel || prefs.forbidEffort !== 'auto') {
-          cloned.reasoning_effort = effChoice;
-        }
-        cloned.messages = cloned.messages.map((m) => (m && typeof m === 'object' ? Object.assign({}, m) : m));
-        patchFirstSystemMessage(cloned.messages, 'forbid');
-      }
-      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      lastInterceptInfo = `${nowStr} · ${modelName || srcLower || '对话请求'} · 已禁止原生思考 (${prefs.forbidEffort})`;
-      return cloned;
-    }
-
-    if (mode === 'allow') {
-      if (hasMessages) {
-        cloned.messages = cloned.messages.map((m) => (m && typeof m === 'object' ? Object.assign({}, m) : m));
-        patchFirstSystemMessage(cloned.messages, 'allow');
-      }
-      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      lastInterceptInfo = `${nowStr} · ${modelName || srcLower || '对话请求'} · 已放行原生思考`;
-      return cloned;
-    }
-
-    return null;
-  }
-
-  let origFetch = null;
-  let fetchInstalled = false;
-
-  async function runInterceptedChatFetch(rawFetch, input, init, rawArgs) {
-    try {
-      let bodyStr = null;
-      if (init && typeof init.body === 'string') {
-        bodyStr = init.body;
-      } else if (input && typeof input === 'object' && typeof input.clone === 'function' && (!init || init.body === undefined)) {
-        try { bodyStr = await input.clone().text(); } catch (_) {}
-      }
-      if (!bodyStr || bodyStr.trim()[0] !== '{') {
-        return rawFetch.apply(P, rawArgs);
-      }
-      const parsed = JSON.parse(bodyStr);
-      const nextObj = transformThinkingPayload(parsed);
-      if (!nextObj) {
-        return rawFetch.apply(P, rawArgs);
-      }
-      const nextBody = JSON.stringify(nextObj);
-      if (init && typeof init === 'object') {
-        const nextInit = Object.assign({}, init, { body: nextBody });
-        return rawFetch.call(P, input, nextInit);
-      }
-      if (input && typeof input === 'object' && typeof input.url === 'string') {
-        const hdrs = new P.Headers(input.headers || undefined);
-        hdrs.delete('content-length');
-        return rawFetch.call(P, input.url, {
-          method: input.method || 'POST',
-          headers: hdrs,
-          credentials: input.credentials || 'same-origin',
-          mode: input.mode,
-          signal: input.signal,
-          body: nextBody,
-        });
-      }
-      return rawFetch.call(P, input, { method: 'POST', body: nextBody });
-    } catch (err) {
-      console.warn('[Lens PresetFloat] 思考拦截回退直通:', err);
-      return rawFetch.apply(P, rawArgs);
-    }
-  }
-
-  function installFetchInterceptor() {
-    if (fetchInstalled || typeof P.fetch !== 'function') return;
-    if (P.fetch[FETCH_MARK]) {
-      fetchInstalled = true;
-      return;
-    }
-    const rawFetch = P.fetch;
-    origFetch = rawFetch;
-    const wrapped = function lensThinkingWrappedFetch(input, init) {
-      if (dead || prefs.nativeThinkingMode === 'preset') {
-        return rawFetch.apply(P, arguments);
-      }
-      const url = typeof input === 'string'
-        ? input
-        : (input && typeof input.url === 'string' ? input.url : '');
-      if (!url || !CHAT_ENDPOINT_RX.test(url)) {
-        return rawFetch.apply(P, arguments);
-      }
-      return runInterceptedChatFetch(rawFetch, input, init, arguments);
-    };
-    try {
-      wrapped[FETCH_MARK] = true;
-      P.fetch = wrapped;
-      fetchInstalled = true;
-    } catch (err) {
-      console.warn('[Lens PresetFloat] 挂载 fetch 拦截失败，已安全跳过:', err);
-    }
-  }
-
-  function uninstallFetchInterceptor() {
-    if (origFetch && P.fetch && P.fetch[FETCH_MARK]) {
-      try { P.fetch = origFetch; } catch (_) {}
-      origFetch = null;
-    }
-    fetchInstalled = false;
-  }
+  const escort = createEscortGuard();
 
   // =========================================================================
   // 2. 酒馆预设读写与批量切换引擎
@@ -1522,8 +1287,9 @@ export function initPresetFloat() {
       presetName: curPresetName,
       enabledIds,
       trackedIds: allIds,
-      nativeThinkingMode: prefs.nativeThinkingMode,
-      forbidEffort: prefs.forbidEffort,
+      nativeThinkingMode: escort.getPrefs().nativeThinkingMode,
+      forbidEffort: escort.getPrefs().forbidEffort,
+      escortPatch: escort.getPrefs(),
       savedAt: now,
     };
     const idx = customSchemes.findIndex((s) => s.id === entry.id);
@@ -1546,11 +1312,13 @@ export function initPresetFloat() {
         if (setPromptItemEnabled(it, want)) changed++;
       }
     }
-    if (['forbid', 'preset', 'allow'].includes(scheme.nativeThinkingMode)) {
-      prefs.nativeThinkingMode = scheme.nativeThinkingMode;
-    }
-    if (['auto', 'none', 'minimal', 'low'].includes(scheme.forbidEffort)) {
-      prefs.forbidEffort = scheme.forbidEffort;
+    if (scheme.escortPatch && typeof scheme.escortPatch === 'object') {
+      escort.setPrefs(scheme.escortPatch);
+    } else {
+      const epPatch = {};
+      if (['forbid', 'preset', 'allow'].includes(scheme.nativeThinkingMode)) epPatch.nativeThinkingMode = scheme.nativeThinkingMode;
+      if (['auto', 'none', 'minimal', 'low'].includes(scheme.forbidEffort)) epPatch.forbidEffort = scheme.forbidEffort;
+      if (Object.keys(epPatch).length) escort.setPrefs(epPatch);
     }
     savePrefs();
     notify(`已载入方案「${scheme.name}」（切换 ${changed} 项）`, 'success');
@@ -1590,7 +1358,8 @@ export function initPresetFloat() {
       if (!preVisible) preloaderGone = true;
     }
     fabBtn.hidden = !prefs.showFab || winOpen || preVisible;
-    fabBtn.setAttribute('data-think', prefs.nativeThinkingMode);
+    const ep = escort.getPrefs();
+    fabBtn.setAttribute('data-think', ep.enabled ? ep.nativeThinkingMode : 'preset');
     fabBtn.setAttribute('data-badge', prefs.fabShowBadge ? '1' : '0');
 
     const iconObj = FAB_ICONS.find((x) => x.id === prefs.fabIcon) || FAB_ICONS[0];
@@ -1602,7 +1371,7 @@ export function initPresetFloat() {
 
     const dot = fabBtn.querySelector('.lff-dot');
     if (dot) {
-      dot.textContent = prefs.nativeThinkingMode === 'forbid' ? '禁' : (prefs.nativeThinkingMode === 'allow' ? '思' : '');
+      dot.textContent = ep.nativeThinkingMode === 'forbid' ? '禁' : (ep.nativeThinkingMode === 'allow' ? '思' : '');
     }
     const vh = (P.visualViewport && P.visualViewport.height) || P.innerHeight || 700;
     const topPx = Math.round(Math.max(54, Math.min(vh - sz - 80, (vh * fabPos.topPct) / 100)));
@@ -1669,7 +1438,7 @@ export function initPresetFloat() {
   }
 
   function openWindow(tab) {
-    if (tab && ['quick', 'entries', 'presets'].includes(tab)) winTab = tab;
+    if (tab && ['quick', 'entries', 'presets', 'escort'].includes(tab)) winTab = tab;
     winPos = null;
     if (!modalHost) {
       modalHost = D.createElement('div');
@@ -1725,35 +1494,25 @@ export function initPresetFloat() {
         </div>
       `;
 
-      // 2) 原生思考总控卡片
+      // 2) 护航状态速览条（点击直达 🛡️ 护航页）
+      const epNow = escort.getPrefs();
+      const activeGuardCnt = escort.getActiveCount();
+      const guardSummary = !epNow.enabled
+        ? '护航总开关已关闭（直通）'
+        : [
+            epNow.nativeThinkingMode === 'forbid' ? '禁原生思考' : (epNow.nativeThinkingMode === 'allow' ? '允许思考' : ''),
+            epNow.routingLevel === 'demote' ? '防路由2档' : (epNow.routingLevel === 'clean' ? '防路由1档' : ''),
+            epNow.escapeMode !== 'off' ? ({ compact: '四档转义', json_escape: '一档转义', broken_bar: '断词转义' }[epNow.escapeMode] || '转义开') : '',
+            epNow.antiTruncMode === 'boost' ? '防截断加强' : (epNow.antiTruncMode === 'standard' ? '流式防截断' : ''),
+          ].filter(Boolean).join(' · ') || '全部直通';
       const thinkCard = `
-        <div class="card">
-          <div class="sec-row">
-            <span class="sec-title">🧠 原生思考拦截控制</span>
-            <span class="sec-sub">${escHtml(thinkLabelMap[prefs.nativeThinkingMode])}</span>
-          </div>
-          <div class="seg3">
-            <button type="button" class="seg-btn ${prefs.nativeThinkingMode === 'forbid' ? 'forbid-on' : ''}" data-tmode="forbid">🚫 禁止思考</button>
-            <button type="button" class="seg-btn ${prefs.nativeThinkingMode === 'preset' ? 'active' : ''}" data-tmode="preset">跟随预设</button>
-            <button type="button" class="seg-btn ${prefs.nativeThinkingMode === 'allow' ? 'active' : ''}" data-tmode="allow">允许思考</button>
-          </div>
-          ${prefs.nativeThinkingMode === 'forbid' ? `
-            <div class="seg4">
-              ${[['auto', '自动(推荐)'], ['none', 'none'], ['minimal', 'minimal'], ['low', 'low']].map(([v, l]) => `
-                <button type="button" class="seg-btn ${prefs.forbidEffort === v ? 'active' : ''}" data-teff="${v}">${l}</button>
-              `).join('')}
-            </div>
-          ` : ''}
-          <div class="status-line">
-            ${lastInterceptInfo
-              ? `✅ 最近生效：${escHtml(lastInterceptInfo)}`
-              : (prefs.nativeThinkingMode === 'forbid'
-                ? '已开启请求级禁止原生思考：自动下压思考参数并注入 SKIP 跳过思考指令。'
-                : (prefs.nativeThinkingMode === 'allow'
-                  ? '已开启允许原生思考：自动清理预设中的禁思考冲突指令。'
-                  : '当前「跟随预设」直通，不干预思考参数。'))}
-          </div>
-        </div>
+        <button type="button" class="opt-item ${activeGuardCnt ? 'active' : ''}" id="pf-jump-escort" style="padding:8px 11px;">
+          <span style="display:flex;align-items:center;gap:6px;font-size:12px;">
+            <span>🛡️ 护航${activeGuardCnt ? '·' + activeGuardCnt : ''}</span>
+            <span style="font-size:11px;font-weight:400;opacity:0.86;overflow:hidden;text-overflow:ellipsis;">${escHtml(guardSummary)}</span>
+          </span>
+          <span style="font-size:11px;opacity:0.82;flex-shrink:0;">设置 ›</span>
+        </button>
       `;
 
       // 3) 我的自定义方案
@@ -2005,6 +1764,146 @@ export function initPresetFloat() {
           </div>
         </div>
       `;
+    } else if (winTab === 'escort') {
+      const ep = escort.getPrefs();
+      const ttLive = escort.isStandaloneTwintailActive();
+      const logs = escort.getRecentLogs();
+
+      bodyHtml = `
+        <div class="card accent">
+          <div class="sec-row">
+            <span class="sec-title">🛡️ 护航总开关（卡思考 · 防路由 · 转义 · 防截断）</span>
+            <button type="button" class="sw ${ep.enabled ? 'on' : ''}" id="ef-sw-enable" aria-label="护航总开关"></button>
+          </div>
+          ${ttLive ? `
+            <div class="sec-row" style="padding-top:2px;">
+              <span class="sec-sub" style="color:#fde68a;">检测到独立版「双马尾插件」正在运行 · 自动让位防重复处理</span>
+              <button type="button" class="sw ${ep.yieldToTwintail ? 'on' : ''}" id="ef-sw-yield" aria-label="双马尾共存让位"></button>
+            </div>
+          ` : ''}
+          <div class="scene-grid">
+            ${ESCORT_PROFILES.map((pr) => `
+              <button type="button" class="scene-card" data-ef-prof="${pr.id}">
+                <div class="scene-card-t">${escHtml(pr.name)}</div>
+                <div class="scene-card-d">${escHtml(pr.desc)}</div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sec-row">
+            <span class="sec-title">🧠 1 · 卡掉思维链 / 原生思考</span>
+            <span class="sec-sub">${escHtml(thinkLabelMap[ep.nativeThinkingMode])}</span>
+          </div>
+          <div class="seg3">
+            <button type="button" class="seg-btn ${ep.nativeThinkingMode === 'forbid' ? 'forbid-on' : ''}" data-ef-tmode="forbid">🚫 禁止思考</button>
+            <button type="button" class="seg-btn ${ep.nativeThinkingMode === 'preset' ? 'active' : ''}" data-ef-tmode="preset">跟随预设</button>
+            <button type="button" class="seg-btn ${ep.nativeThinkingMode === 'allow' ? 'active' : ''}" data-ef-tmode="allow">允许思考</button>
+          </div>
+          ${ep.nativeThinkingMode === 'forbid' ? `
+            <div class="sec-row"><span class="sec-sub">禁止强度 (reasoning_effort)</span></div>
+            <div class="seg4">
+              ${[['auto', '自动(推荐)'], ['none', 'none'], ['minimal', 'minimal'], ['low', 'low']].map(([v, l]) => `
+                <button type="button" class="seg-btn ${ep.forbidEffort === v ? 'active' : ''}" data-ef-teff="${v}">${l}</button>
+              `).join('')}
+            </div>
+          ` : (ep.nativeThinkingMode === 'allow' ? `
+            <div class="sec-row"><span class="sec-sub">允许思考算力档位</span></div>
+            <div class="seg4">
+              ${[['auto', '自动'], ['low', '低'], ['medium', '中'], ['high', '高']].map(([v, l]) => `
+                <button type="button" class="seg-btn ${ep.allowThinkingLevel === v ? 'active' : ''}" data-ef-alevel="${v}">${l}</button>
+              `).join('')}
+            </div>
+          ` : '')}
+          <div class="sec-row" style="margin-top:2px;">
+            <span class="sec-sub">会话盐 (Session-ID)</span>
+            <div class="chips">
+              ${[['off', '关'], ['fixed', '固定(保缓存)'], ['random', '随机']].map(([v, l]) => `
+                <button type="button" class="chip ${ep.sessionSaltMode === v ? 'active' : ''}" data-ef-salt="${v}">${l}</button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sec-row">
+            <span class="sec-title">🧭 2 · 防路由 & 破甲温和化</span>
+            <span class="sec-sub">${ep.routingLevel === 'demote' ? '2档(降权)' : (ep.routingLevel === 'clean' ? '1档(清洗)' : '已关')}</span>
+          </div>
+          <div class="seg3">
+            <button type="button" class="seg-btn ${ep.routingLevel === 'off' ? 'active' : ''}" data-ef-route="off">关闭</button>
+            <button type="button" class="seg-btn ${ep.routingLevel === 'clean' ? 'active' : ''}" data-ef-route="clean">1档·特征清洗</button>
+            <button type="button" class="seg-btn ${ep.routingLevel === 'demote' ? 'active' : ''}" data-ef-route="demote">2档·System降权</button>
+          </div>
+          <div class="sec-row" style="margin-top:2px;">
+            <span style="font-size:12px;">破甲去引信（+419 过激越狱词温和改写）</span>
+            <button type="button" class="sw ${ep.cleanJailbreak ? 'on' : ''}" id="ef-sw-jb"></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sec-row">
+            <span class="sec-title">🔐 3 · 输入转义（输出端流式自动还原）</span>
+            <span class="sec-sub">${{ off: '关闭', compact: '四档码点', json_escape: '一档\u', broken_bar: '二档断词' }[ep.escapeMode]}</span>
+          </div>
+          <div class="seg4">
+            ${[['off', '关闭'], ['compact', '四档 ⟦U⟧'], ['json_escape', '一档 \u'], ['broken_bar', '二档 ¦']].map(([v, l]) => `
+              <button type="button" class="seg-btn ${ep.escapeMode === v ? 'active' : ''}" data-ef-esc="${v}">${l}</button>
+            `).join('')}
+          </div>
+          ${ep.escapeMode !== 'off' ? `
+            <div class="chips" style="margin-top:2px;">
+              <button type="button" class="chip ${ep.escapeScopeTurn ? 'active' : ''}" data-ef-esctog="escapeScopeTurn">本轮输入</button>
+              <button type="button" class="chip ${ep.escapeScopeHistory ? 'active' : ''}" data-ef-esctog="escapeScopeHistory">聊天历史</button>
+              <button type="button" class="chip ${ep.escapeScopeWorld ? 'active' : ''}" data-ef-esctog="escapeScopeWorld">世界书/系统</button>
+              <button type="button" class="chip ${ep.escapeFullTextTurn ? 'active' : ''}" data-ef-esctog="escapeFullTextTurn">本轮全文转义</button>
+            </div>
+            <div class="status-line">
+              ${ep.escapeFullTextTurn ? '本轮输入全文转义，历史/系统仅转义高危词；AI 回复会在流式传输时实时还原为正常中文。' : '仅精准转义高危敏感词（省 Token），并在流式输出端自动还原无残留。'}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="card">
+          <div class="sec-row">
+            <span class="sec-title">🛡️ 4 · 流式防截断 & 断流保护</span>
+            <span class="sec-sub">${ep.antiTruncMode === 'boost' ? '加强校验' : (ep.antiTruncMode === 'standard' ? '标准保活' : '已关')}</span>
+          </div>
+          <div class="seg3">
+            <button type="button" class="seg-btn ${ep.antiTruncMode === 'off' ? 'active' : ''}" data-ef-trunc="off">关闭</button>
+            <button type="button" class="seg-btn ${ep.antiTruncMode === 'standard' ? 'active' : ''}" data-ef-trunc="standard">标准·流式保活</button>
+            <button type="button" class="seg-btn ${ep.antiTruncMode === 'boost' ? 'active' : ''}" data-ef-trunc="boost">加强·尾置校验</button>
+          </div>
+          <div class="sec-row" style="margin-top:2px;">
+            <span class="sec-sub">断流超时止损</span>
+            <div class="chips">
+              ${[[0, '关'], [120, '120s'], [180, '180s'], [300, '300s']].map(([v, l]) => `
+                <button type="button" class="chip ${Number(ep.idleTimeoutSec) === v ? 'active' : ''}" data-ef-idle="${v}">${l}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="status-line">
+            ${ep.antiTruncMode === 'boost'
+              ? '加强模式：引导模型末尾输出 <xxs_postscript> 完整性校验锚点并在流式输出端零闪烁自动剥离，同时开启 15s SSE 心跳保活。'
+              : (ep.antiTruncMode === 'standard'
+                ? '标准模式：开启 15s SSE 注释心跳保活 + 收到结束信号 4s 优雅收尾 + 异常断流残帧抢救。'
+                : '防截断已关闭。')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sec-row">
+            <span class="sec-title">📊 最近护航生效日志</span>
+            <span class="sec-sub">最多留存 5 条</span>
+          </div>
+          <div class="status-line">
+            ${logs.length
+              ? logs.map((l) => `<div>✅ ${escHtml(l)}</div>`).join('')
+              : '尚未拦截到对话请求——发一条消息后，这里会实时显示生效的护航项目。'}
+          </div>
+        </div>
+      `;
     }
 
     const dragClass = winPos ? 'dragged' : '';
@@ -2015,7 +1914,7 @@ export function initPresetFloat() {
         <section class="win ${dragClass}" id="pf-win" role="dialog" aria-label="透镜预设悬浮窗" style="${posStyle}">
           <div class="head" id="pf-drag">
             <div class="head-l">
-              <div class="head-title"><span>✦ 预设与思考悬浮窗</span></div>
+              <div class="head-title"><span>✦ 透镜预设 &amp; 护航悬浮窗</span></div>
               <div class="head-sub">${escHtml(curPresetName)} · 已开 ${enabledCnt}/${items.length}</div>
             </div>
             <div class="head-r">
@@ -2024,9 +1923,10 @@ export function initPresetFloat() {
             </div>
           </div>
           <div class="tabs">
-            <button type="button" class="tab ${winTab === 'quick' ? 'active' : ''}" data-tab="quick">⚡ 快捷切换</button>
-            <button type="button" class="tab ${winTab === 'entries' ? 'active' : ''}" data-tab="entries">📋 条目 (${enabledCnt})</button>
-            <button type="button" class="tab ${winTab === 'presets' ? 'active' : ''}" data-tab="presets">✨ 图标与预设</button>
+            <button type="button" class="tab ${winTab === 'quick' ? 'active' : ''}" data-tab="quick">⚡ 快捷</button>
+            <button type="button" class="tab ${winTab === 'entries' ? 'active' : ''}" data-tab="entries">📋 条目</button>
+            <button type="button" class="tab ${winTab === 'presets' ? 'active' : ''}" data-tab="presets">✨ 预设</button>
+            <button type="button" class="tab ${winTab === 'escort' ? 'active' : ''}" data-tab="escort">🛡️ 护航${escort.getActiveCount() ? '·' + escort.getActiveCount() : ''}</button>
           </div>
           <div class="scroll">${bodyHtml}</div>
         </section>
@@ -2107,20 +2007,76 @@ export function initPresetFloat() {
       });
     });
 
-    modalSr.querySelectorAll('[data-tmode]').forEach((b) => {
+    const jumpEscort = modalSr.querySelector('#pf-jump-escort');
+    if (jumpEscort) {
+      jumpEscort.addEventListener('click', () => { winTab = 'escort'; paintModal(); });
+    }
+    const efEnable = modalSr.querySelector('#ef-sw-enable');
+    if (efEnable) {
+      efEnable.addEventListener('click', () => {
+        const next = !escort.getPrefs().enabled;
+        escort.setPrefs({ enabled: next });
+        syncFabAppearance();
+        notify(next ? '护航总开关已开启' : '护航总开关已关闭（请求完全直通）', 'info');
+        paintModal();
+      });
+    }
+    const efYield = modalSr.querySelector('#ef-sw-yield');
+    if (efYield) {
+      efYield.addEventListener('click', () => {
+        escort.setPrefs({ yieldToTwintail: !escort.getPrefs().yieldToTwintail });
+        paintModal();
+      });
+    }
+    modalSr.querySelectorAll('[data-ef-prof]').forEach((b) => {
       b.addEventListener('click', () => {
-        prefs.nativeThinkingMode = b.getAttribute('data-tmode');
-        savePrefs();
-        notify(`原生思考已切换为：${thinkLabelMap[prefs.nativeThinkingMode]}`, 'info');
+        const pr = escort.applyProfile(b.getAttribute('data-ef-prof'));
+        syncFabAppearance();
+        if (pr) notify(`已套用护航档位：${pr.name}`, 'success');
         paintModal();
       });
     });
-    modalSr.querySelectorAll('[data-teff]').forEach((b) => {
+    modalSr.querySelectorAll('[data-ef-tmode]').forEach((b) => {
       b.addEventListener('click', () => {
-        prefs.forbidEffort = b.getAttribute('data-teff');
-        savePrefs();
+        const v = b.getAttribute('data-ef-tmode');
+        escort.setPrefs({ nativeThinkingMode: v });
+        syncFabAppearance();
+        notify(`原生思考已设为：${thinkLabelMap[v]}`, 'info');
         paintModal();
       });
+    });
+    modalSr.querySelectorAll('[data-ef-teff]').forEach((b) => {
+      b.addEventListener('click', () => { escort.setPrefs({ forbidEffort: b.getAttribute('data-ef-teff') }); paintModal(); });
+    });
+    modalSr.querySelectorAll('[data-ef-alevel]').forEach((b) => {
+      b.addEventListener('click', () => { escort.setPrefs({ allowThinkingLevel: b.getAttribute('data-ef-alevel') }); paintModal(); });
+    });
+    modalSr.querySelectorAll('[data-ef-salt]').forEach((b) => {
+      b.addEventListener('click', () => { escort.setPrefs({ sessionSaltMode: b.getAttribute('data-ef-salt') }); paintModal(); });
+    });
+    modalSr.querySelectorAll('[data-ef-route]').forEach((b) => {
+      b.addEventListener('click', () => { escort.setPrefs({ routingLevel: b.getAttribute('data-ef-route') }); paintModal(); });
+    });
+    const efJb = modalSr.querySelector('#ef-sw-jb');
+    if (efJb) {
+      efJb.addEventListener('click', () => { escort.setPrefs({ cleanJailbreak: !escort.getPrefs().cleanJailbreak }); paintModal(); });
+    }
+    modalSr.querySelectorAll('[data-ef-esc]').forEach((b) => {
+      b.addEventListener('click', () => { escort.setPrefs({ escapeMode: b.getAttribute('data-ef-esc') }); paintModal(); });
+    });
+    modalSr.querySelectorAll('[data-ef-esctog]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const k = b.getAttribute('data-ef-esctog');
+        const cur = escort.getPrefs();
+        escort.setPrefs({ [k]: !cur[k] });
+        paintModal();
+      });
+    });
+    modalSr.querySelectorAll('[data-ef-trunc]').forEach((b) => {
+      b.addEventListener('click', () => { escort.setPrefs({ antiTruncMode: b.getAttribute('data-ef-trunc') }); paintModal(); });
+    });
+    modalSr.querySelectorAll('[data-ef-idle]').forEach((b) => {
+      b.addEventListener('click', () => { escort.setPrefs({ idleTimeoutSec: Number(b.getAttribute('data-ef-idle')) || 0 }); paintModal(); });
     });
 
     const saveToggle = modalSr.querySelector('#pf-save-toggle');
@@ -2323,7 +2279,7 @@ export function initPresetFloat() {
     item.className = 'list-group-item flex-container flexGap5';
     item.tabIndex = 0;
     item.setAttribute('role', 'button');
-    item.innerHTML = '<span style="font-size:15px;width:20px;text-align:center;color:#b79eff;">⚡</span><span>预设快切 &amp; 防思考悬浮窗</span>';
+    item.innerHTML = '<span style="font-size:15px;width:20px;text-align:center;color:#b79eff;">⚡</span><span>预设快切 &amp; 护航悬浮窗</span>';
     item.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -2366,7 +2322,7 @@ export function initPresetFloat() {
       P.visualViewport.removeEventListener('scroll', onViewport);
     }
     D.removeEventListener('keydown', onKeyDown);
-    uninstallFetchInterceptor();
+    escort.uninstall();
     closeWindow();
     fabBtn.remove();
     fabStyleEl.remove();
@@ -2375,7 +2331,6 @@ export function initPresetFloat() {
     if (P[INSTANCE] && P[INSTANCE].destroy === destroy) delete P[INSTANCE];
   }
 
-  installFetchInterceptor();
   syncFabAppearance();
   mountExtMenuEntry();
 
