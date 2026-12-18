@@ -302,10 +302,9 @@ const PAGE_META = {
   guide: { title: '01 · 新手 & 平台迁移指南', sub: '网页端 1 对 1 对照 · 写卡/世界书教程 · 报错与 Termux · 词典' },
   inspector: { title: '02 · 提示词透视 & AI 原始回复', sub: '关键词搜索、来源插件归属、原生思维链与全量 Token' },
   importer: { title: '03 · 智能导入 & 内置预设', sub: '文件指纹识别导入 + 自选安装某猫原味 / 喵-v10 预设' },
-  kaku: { title: '04 · 克克卡库 v4.1.6 联动', sub: '链接互通直推 / 备份导出包解析 / WebDAV 云同步' },
-  menus: { title: '05 · 酒馆菜单自选', sub: '自由显示、隐藏或置顶 ≡ 与 🪄 菜单项' },
-  theme: { title: '06 · 插件美化 & AI 开发文档', sub: '5 套内置皮肤、自定义 CSS 注入与 THEME_GUIDE.md' },
-  updates: { title: '07 · 版本更新与一键升级', sub: '自动检测新版本、原地一键更新与更新日志' },
+  menus: { title: '04 · 酒馆菜单自选', sub: '自由显示、隐藏或置顶 ≡ 与 🪄 菜单项' },
+  theme: { title: '05 · 插件美化 & AI 开发文档', sub: '5 套内置皮肤、自定义 CSS 注入与 THEME_GUIDE.md' },
+  updates: { title: '06 · 版本更新与一键升级', sub: '自动检测新版本、原地一键更新与更新日志' },
 };
 
 export function initWorkshop(modules) {
@@ -367,7 +366,7 @@ export function initWorkshop(modules) {
     const body = shadow.querySelector('#ws-body');
     if (currentPage === 'home') {
       const turnCnt = modules.promptInspector ? modules.promptInspector.getHistory().length : 0;
-      const updSt = modules.updateChecker ? modules.updateChecker.getState() : { currentVersion: '2.5.8', hasUpdate: false, latestVersion: '' };
+      const updSt = modules.updateChecker ? modules.updateChecker.getState() : { currentVersion: '2.6.3', hasUpdate: false, latestVersion: '' };
       body.innerHTML = `
         <div class="ws-grid">
           <button type="button" class="ws-tile wide" data-go="guide" style="background:linear-gradient(105deg,var(--acc-soft),var(--card));border-color:rgba(183,158,255,0.4);">
@@ -390,29 +389,21 @@ export function initWorkshop(modules) {
             <div class="ws-tile-desc">识别 PNG/JSON/ZIP 自动导入，内置可选「某猫原味」「喵-v10」预设</div>
           </button>
 
-          <button type="button" class="ws-tile" data-go="kaku">
-            <div class="ws-tile-ico">🗂️</div>
-            <div class="ws-tile-name">04 · 克克卡库联动</div>
-            <div class="ws-tile-desc">适配克克卡库 v4.1.6：酒馆互通直推 / 备份包直导 / WebDAV 云同步</div>
-          </button>
-
           <button type="button" class="ws-tile" data-go="menus">
             <div class="ws-tile-ico">🎛️</div>
-            <div class="ws-tile-name">05 · 酒馆菜单自选</div>
+            <div class="ws-tile-name">04 · 酒馆菜单自选</div>
             <div class="ws-tile-desc">自由显示、隐藏或置顶左下角 ≡ 与 🪄 里的任意功能与第三方插件</div>
           </button>
 
-          <button type="button" class="ws-tile wide" data-go="theme">
-            <div>
-              <div class="ws-tile-name">🎨 06 · 插件美化皮肤 & AI 开发文档 (THEME_GUIDE.md)</div>
-              <div class="ws-tile-desc" style="margin-top:3px;">一键切 5 套皮肤、注入自定义 CSS，或把标准美化文档发给任意 AI 帮你写皮肤</div>
-            </div>
-            <span style="font-size:18px;color:var(--acc-hi);">›</span>
+          <button type="button" class="ws-tile" data-go="theme">
+            <div class="ws-tile-ico">🎨</div>
+            <div class="ws-tile-name">05 · 插件美化 & 文档</div>
+            <div class="ws-tile-desc">5 套皮肤一键切、自定义 CSS 与 AI 皮肤开发文档</div>
           </button>
 
           <button type="button" class="ws-tile wide" data-go="updates">
             <div>
-              <div class="ws-tile-name">🚀 07 · 版本更新与推送中心 ${updSt.hasUpdate ? `<span class="ws-badge" style="margin-left:6px;color:#fecdd3;border-color:rgba(244,63,94,0.5);background:rgba(244,63,94,0.22);">NEW v${escHtml(updSt.latestVersion)}</span>` : ''}</div>
+              <div class="ws-tile-name">🚀 06 · 版本更新与推送中心 ${updSt.hasUpdate ? `<span class="ws-badge" style="margin-left:6px;color:#fecdd3;border-color:rgba(244,63,94,0.5);background:rgba(244,63,94,0.22);">NEW v${escHtml(updSt.latestVersion)}</span>` : ''}</div>
               <div class="ws-tile-desc" style="margin-top:3px;">当前 v${escHtml(updSt.currentVersion)} · 一键在线检测并拉取最新更新，查看完整更新日志</div>
             </div>
             <span style="font-size:18px;color:var(--acc-hi);">›</span>
@@ -429,20 +420,32 @@ export function initWorkshop(modules) {
           renderPage();
         });
       });
-    } else if (currentPage === 'menus' && modules.menuCustomizer) {
-      modules.menuCustomizer.renderPanel(body, pageState);
-    } else if (currentPage === 'inspector' && modules.promptInspector) {
-      modules.promptInspector.renderPanel(body, pageState);
-    } else if (currentPage === 'theme' && modules.themeStudio) {
-      modules.themeStudio.renderPanel(body, pageState);
-    } else if (currentPage === 'importer' && modules.smartImporter) {
-      modules.smartImporter.renderPanel(body, pageState);
-    } else if (currentPage === 'guide' && modules.newbieGuide) {
-      modules.newbieGuide.renderPanel(body, pageState);
-    } else if (currentPage === 'kaku' && modules.kakuSync) {
-      modules.kakuSync.renderPanel(body, pageState);
-    } else if (currentPage === 'updates' && modules.updateChecker) {
-      modules.updateChecker.renderPanel(body, pageState);
+    } else {
+      const pageToModKey = {
+        menus: 'menuCustomizer',
+        inspector: 'promptInspector',
+        theme: 'themeStudio',
+        importer: 'smartImporter',
+        guide: 'newbieGuide',
+        updates: 'updateChecker',
+      };
+      const modKey = pageToModKey[currentPage];
+      const existingMod = modKey ? modules[modKey] : null;
+      if (existingMod && typeof existingMod.renderPanel === 'function') {
+        existingMod.renderPanel(body, pageState);
+      } else if (modules.ensure && typeof modules.ensure[currentPage] === 'function') {
+        const expectedPage = currentPage;
+        body.innerHTML = '<div class="ws-empty">正在按需加载模块…</div>';
+        modules.ensure[currentPage]().then((loaded) => {
+          if (!shadow || currentPage !== expectedPage || !body.isConnected) return;
+          if (loaded && typeof loaded.renderPanel === 'function') {
+            body.innerHTML = '';
+            loaded.renderPanel(body, pageState);
+          } else {
+            body.innerHTML = '<div class="ws-empty">模块加载失败，请刷新页面后重试</div>';
+          }
+        });
+      }
     }
   }
 

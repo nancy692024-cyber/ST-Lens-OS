@@ -119,18 +119,6 @@ export async function extractFilesFromZip(zipFile) {
 export function fingerprintJson(obj, filename) {
   if (!obj || typeof obj !== 'object') return null;
 
-  if (Array.isArray(obj.cards) && (obj.version || obj.groups || obj.tabs || obj.meta || (obj.cards[0] && (obj.cards[0].rawData || obj.cards[0].fileType)))) {
-    return {
-      kind: 'kaku_backup',
-      badge: '克克卡库备份',
-      color: '#38bdf8',
-      title: filename.replace(/\.json$/i, ''),
-      summary: `检测到克克卡库备份包，包含 ${obj.cards.length} 条卡库记录`,
-      applyLabel: '转至卡库联动批量同步',
-      saveOnlyLabel: '忽略',
-      data: obj,
-    };
-  }
   if (obj.spec === 'chara_card_v2' || obj.spec === 'chara_card_v3' || (obj.data && (obj.data.first_mes !== undefined || obj.data.description !== undefined)) || (obj.first_mes !== undefined && obj.name)) {
     const d = obj.data || obj;
     const name = d.name || obj.name || filename.replace(/\.json$/i, '');
@@ -434,11 +422,6 @@ export async function executeImportItem(item, { applyNow = true } = {}) {
     }
   }
 
-  if (item.kind === 'kaku_backup') {
-    openWorkshop('kaku', { backupFile: item.file, backupData: item.data });
-    return '已转交克克卡库联动模块解析';
-  }
-
   throw new Error('该文件类型暂不支持自动写入酒馆');
 }
 
@@ -455,12 +438,12 @@ export const BUILTIN_PRESETS = [
   },
   {
     id: 'builtin_miao_v10',
-    presetName: '喵-v10（自改进阶版）',
-    file: '喵-v10.json',
-    badge: '自改全能',
+    presetName: '喵-v10（卡面驱动缝合版）',
+    file: '喵-v10-卡面驱动缝合版.json',
+    badge: '最新全能',
     color: '#c084fc',
-    desc: '整合小说流转述与双边对手戏引擎、15 套可选文风库、4C/太子/Neon 多模型专治肘击、亲密控速与 30+ 趣味附栏/番外小剧场（内含 49 条配套正则绑定）。',
-    tip: '适合想自由切换文风、玩附栏/状态栏/小剧场与按模型微调的玩家（搭配 SPreset 可自动启用绑定正则）。',
+    desc: '全新升级「卡面剧情驱动 4 选 1」（停驻当下/设定造戏/主线伏笔/矛盾挑事）、铁壁视角隔离、情之所至防无故发情、新增「半句情话」等 15 套文风、4C/太子/Neon 肘击与亲密控速（含 SPreset 配套正则绑定）。',
+    tip: '安装后可直接用右侧悬浮猫爪一键切换第二人称 Airp / 第三人称小说、卡面驱动 4 档与 6 套场景组合。',
   },
 ];
 
@@ -568,7 +551,7 @@ export function initSmartImporter() {
           <div style="font-size:26px;margin-bottom:6px;">📥</div>
           <div style="font-size:14px;font-weight:600;color:#fff;">点击选择或拖入任意酒馆文件</div>
           <div style="font-size:11.5px;color:var(--lens-muted);margin-top:4px;line-height:1.5;">
-            自动识别：角色卡 PNG/JSON · 世界书 · 对话预设 · 正则 · 主题 · 透镜配置 · 克克卡库备份 · ZIP 压缩包
+            自动识别：角色卡 PNG/JSON · 世界书 · 对话预设 · 正则 · 主题 · 透镜配置 · ZIP 压缩包
           </div>
           <input type="file" id="si-file" multiple accept=".png,.json,.zip,.webp" style="display:none;">
         </div>

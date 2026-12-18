@@ -200,15 +200,21 @@ export function initMenuCustomizer() {
   }
 
   // Observe menus for dynamically added third-party plugin buttons
-  const obs = new P.MutationObserver(() => {
-    if (!dead) applyAll();
-  });
+  let mcDebounce = null;
+  const scheduleApply = () => {
+    if (dead || mcDebounce !== null) return;
+    mcDebounce = P.setTimeout(() => {
+      mcDebounce = null;
+      if (!dead) applyAll();
+    }, 80);
+  };
+  const obs = new P.MutationObserver(scheduleApply);
   const optEl = D.querySelector('#options');
   const extEl = D.querySelector('#extensionsMenu');
   if (optEl) obs.observe(optEl, { childList: true, subtree: true });
   if (extEl) obs.observe(extEl, { childList: true, subtree: true });
 
-  const timer = P.setInterval(applyAll, 2000);
+  const timer = P.setInterval(() => { if (!dead && !D.hidden) applyAll(); }, 6000);
   applyAll();
 
   function renderPanel(container, state = {}) {

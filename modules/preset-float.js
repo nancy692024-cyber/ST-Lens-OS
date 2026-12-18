@@ -1,4 +1,6 @@
-/* Lens OS Module: Preset & Thinking Floating Console (悬浮球 + 悬浮窗：禁止原生思考 + 喵预设快速切换 + 自定义方案保存 + 条目开关) */
+/* Lens OS Module: Preset & Thinking Floating Console v2.6.3
+ * 透明无底框独立悬浮图标（8款可选） + 视口完美居中悬浮窗 + 禁止原生思考 + 一键切换第二人称Airp/第三人称小说 + 喵预设快切 + 自定义方案保存
+ */
 import {
   getHostWindow,
   getSTContext,
@@ -8,15 +10,112 @@ import {
   unregisterShadowRoot,
 } from './shared.js';
 
-const PREFS_KEY = 'lens_preset_float_prefs_v1';
+const PREFS_KEY = 'lens_preset_float_prefs_v3';
+const LEGACY_PREFS_KEY_V2 = 'lens_preset_float_prefs_v2';
+const LEGACY_PREFS_KEY = 'lens_preset_float_prefs_v1';
 const SCHEMES_KEY = 'lens_preset_custom_schemes_v1';
 const FAB_POS_KEY = 'lens_preset_fab_pos_v1';
 const FETCH_MARK = '__lensThinkGuardFetchV1__';
 const CHAT_ENDPOINT_RX = /(?:\/api\/backends\/(?:chat-completions|text-completions)\/generate|\/chat\/completions|(?:\/api)?\/v1\/responses|:(?:streamG|g)enerateContent)(?:\?|$)/;
 const NATIVE_THINK_FORBID_HEADER = 'SPECIAL INSTRUCTION: silently thinking token budget: NONE. SKIP silently thinking.';
 
-// 喵预设核心条目定义（同时支持 UUID 精确匹配与名称关键词模糊兜底，兼容用户改名或复制的喵预设）
+// 8 款纯透明无底框独立悬浮图标（与预览图 1:1 一致）
+const FAB_ICONS = [
+  {
+    id: 'star',
+    name: '1·极简星芒',
+    svg: '<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 4C25.2 15.8 32.2 22.8 44 24C32.2 25.2 25.2 32.2 24 44C22.8 32.2 15.8 25.2 4 24C15.8 22.8 22.8 15.8 24 4Z" fill="url(#lfg1)" stroke="#F8F5FF" stroke-width="1.3" stroke-linejoin="round"/><path d="M37.5 8.5C37.9 11.4 39.6 13.1 42.5 13.5C39.6 13.9 37.9 15.6 37.5 18.5C37.1 15.6 35.4 13.9 32.5 13.5C35.4 13.1 37.1 11.4 37.5 8.5Z" fill="#EFE9FF"/><defs><linearGradient id="lfg1" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFFFF"/><stop offset="0.55" stop-color="#CCB9FF"/><stop offset="1" stop-color="#8B6CF2"/></linearGradient></defs></svg>',
+  },
+  {
+    id: 'cat',
+    name: '2·线稿猫耳',
+    svg: '<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11 21L9 9.5L19.5 15.5C21 15.1 22.5 14.9 24 14.9C25.5 14.9 27 15.1 28.5 15.5L39 9.5L37 21C38.7 23.2 39.5 25.9 39.5 28.8C39.5 36.2 32.6 41 24 41C15.4 41 8.5 36.2 8.5 28.8C8.5 25.9 9.3 23.2 11 21Z" stroke="#E8DEFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.2 27.5C19.1 26 21 26 21.9 27.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/><path d="M26.1 27.5C27 26 28.9 26 29.8 27.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/><path d="M22.2 32.3C23.1 33.5 24.9 33.5 25.8 32.3" stroke="#CBB6FF" stroke-width="2.1" stroke-linecap="round"/></svg>',
+  },
+  {
+    id: 'moon',
+    name: '3·新月星辉',
+    svg: '<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M31.8 34.4C22.4 34.4 14.8 26.8 14.8 17.4C14.8 13.6 16.1 10.1 18.2 7.3C11.4 9.5 6.5 15.9 6.5 23.4C6.5 32.8 14.1 40.4 23.5 40.4C30.4 40.4 36.3 36.3 39 30.4C36.8 32.9 34.5 34.4 31.8 34.4Z" fill="url(#lfg3)" stroke="#F8F5FF" stroke-width="1.4" stroke-linejoin="round"/><path d="M34 9C34.5 12.6 36.4 14.5 40 15C36.4 15.5 34.5 17.4 34 21C33.5 17.4 31.6 15.5 28 15C31.6 14.5 33.5 12.6 34 9Z" fill="#FFFFFF"/><circle cx="26" cy="22" r="1.7" fill="#E3D7FF"/><defs><linearGradient id="lfg3" x1="9" y1="8" x2="36" y2="40" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFFFF"/><stop offset="0.6" stop-color="#CFBFFF"/><stop offset="1" stop-color="#8B6CF2"/></linearGradient></defs></svg>',
+  },
+  {
+    id: 'butterfly',
+    name: '4·轻盈蝶影',
+    svg: '<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 23C20.5 14 11.5 9.5 7.5 13C4.5 15.6 6.8 22.8 13.2 25.2C8.8 27.6 8.2 33.5 11.8 35.8C15.5 38.2 21.2 33.5 24 27.2C26.8 33.5 32.5 38.2 36.2 35.8C39.8 33.5 39.2 27.6 34.8 25.2C41.2 22.8 43.5 15.6 40.5 13C36.5 9.5 27.5 14 24 23Z" stroke="#E7DCFF" stroke-width="2.3" stroke-linejoin="round" fill="rgba(183,158,255,0.22)"/><path d="M24 17V34" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round"/><path d="M24 17C22.4 13.5 20.5 11.5 18.8 10.5M24 17C25.6 13.5 27.5 11.5 29.2 10.5" stroke="#EFEAFF" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  },
+  {
+    id: 'prism',
+    name: '5·透镜棱晶',
+    svg: '<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 5L40 24L24 43L8 24L24 5Z" stroke="#DFD2FF" stroke-width="2.3" stroke-linejoin="round" fill="rgba(164,139,250,0.18)"/><path d="M24 13L33 24L24 35L15 24L24 13Z" stroke="#FFFFFF" stroke-width="1.9" stroke-linejoin="round"/><circle cx="24" cy="24" r="2.8" fill="#FFFFFF"/></svg>',
+  },
+  {
+    id: 'quill',
+    name: '6·极简羽笔',
+    svg: '<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M39 9C30 9.5 21 15.2 15.5 25.5L13 35L22.5 32.5C32.8 27 38.5 18 39 9Z" stroke="#EAE2FF" stroke-width="2.3" stroke-linejoin="round" fill="rgba(183,158,255,0.24)"/><path d="M9 39L28 20" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/><path d="M19 29H25.5M23 24H29.5" stroke="#D9CAFF" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  },
+  {
+    id: 'orbit',
+    name: '7·星轨环',
+    svg: '<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><ellipse cx="24" cy="24" rx="19" ry="8.5" transform="rotate(-28 24 24)" stroke="#DFD2FF" stroke-width="2.3"/><circle cx="24" cy="24" r="6" fill="url(#lfg7b)" stroke="#FFFFFF" stroke-width="1.6"/><circle cx="38.5" cy="15.5" r="2.7" fill="#FFFFFF"/><defs><radialGradient id="lfg7b" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(22 22) rotate(45) scale(10)"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#8B6CF2"/></radialGradient></defs></svg>',
+  },
+  {
+    id: 'paw',
+    name: '8·镂空猫爪',
+    svg: '<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M24 24.5C18.5 24.5 14 29 14 33.8C14 37.2 17 39.2 20.4 38.5C22.2 38.1 23.1 37.6 24 37.6C24.9 37.6 25.8 38.1 27.6 38.5C31 39.2 34 37.2 34 33.8C34 29 29.5 24.5 24 24.5Z" stroke="#EAE2FF" stroke-width="2.4" fill="rgba(183,158,255,0.22)"/><ellipse cx="12.5" cy="22" rx="3.4" ry="4.6" transform="rotate(-18 12.5 22)" stroke="#FFFFFF" stroke-width="2.2"/><ellipse cx="20" cy="15.5" rx="3.3" ry="4.8" transform="rotate(-6 20 15.5)" stroke="#FFFFFF" stroke-width="2.2"/><ellipse cx="28" cy="15.5" rx="3.3" ry="4.8" transform="rotate(6 28 15.5)" stroke="#FFFFFF" stroke-width="2.2"/><ellipse cx="35.5" cy="22" rx="3.4" ry="4.6" transform="rotate(18 35.5 22)" stroke="#FFFFFF" stroke-width="2.2"/></svg>',
+  },
+];
+
+// 核心双模式一键切换（第二人称 Airp 纯RP vs 第三人称小说流全演）
+const DUAL_RP_MODES = {
+  airp: {
+    label: '第二人称 Airp',
+    desc: '用「你」· 不抢话 · 不扮演 User',
+    enable: [
+      'a3929f59-e97a-57f6-b8f3-304b1a49b320', // 选-人称·第二人称
+      '94a4bf1f-08e9-51eb-9fa0-073096608132', // 选-抢话·绝对不抢话（纯RP）
+    ],
+    enableMatches: ['选-人称·第二人称', '选-抢话·绝对不抢话'],
+    disable: [
+      '70b70790-2091-5236-854d-23551c12ef5b', // 第三人称
+      '40f893be-37d5-52fc-97b0-b2e510d5dd51', // 第一人称
+      '9235418b-7146-517d-b41b-ad88d07bb7d9', // 微幅顺延
+      '6ee3fe94-8dd3-570b-8c86-599c4f92f25a', // 小说流梦境转述全演
+      'be3aedf4-77d6-585c-9655-aaf0987e2ae7', // 小说流无纲自由全演
+      'aba32a80-ff82-5432-b724-4270e86869f5', // 小说流无缝直续
+    ],
+    disableMatches: ['选-人称·第三人称', '选-人称·第一人称', '选-抢话·微幅顺延', '选-抢话·小说流'],
+  },
+  novel: {
+    label: '第三人称小说',
+    desc: '用「他/她」· 抢话承接 · 扮演 User',
+    enable: [
+      '70b70790-2091-5236-854d-23551c12ef5b', // 选-人称·第三人称
+      '6ee3fe94-8dd3-570b-8c86-599c4f92f25a', // 选-抢话·小说流梦境转述全演（默认开）
+    ],
+    enableMatches: ['选-人称·第三人称', '选-抢话·小说流梦境转述全演'],
+    disable: [
+      'a3929f59-e97a-57f6-b8f3-304b1a49b320', // 第二人称
+      '40f893be-37d5-52fc-97b0-b2e510d5dd51', // 第一人称
+      '94a4bf1f-08e9-51eb-9fa0-073096608132', // 绝对不抢话（纯RP）
+      '9235418b-7146-517d-b41b-ad88d07bb7d9', // 微幅顺延
+      'be3aedf4-77d6-585c-9655-aaf0987e2ae7', // 小说流无纲自由全演
+      'aba32a80-ff82-5432-b724-4270e86869f5', // 小说流无缝直续
+    ],
+    disableMatches: ['选-人称·第二人称', '选-人称·第一人称', '选-抢话·绝对不抢话', '选-抢话·微幅顺延', '选-抢话·小说流无纲', '选-抢话·小说流无缝'],
+  },
+};
+
+// 喵预设核心条目定义（同时支持 UUID 精确匹配与名称关键词模糊兜底，已同步适配 喵-v10-卡面驱动缝合版）
 const MIAO_GROUPS = [
+  {
+    key: 'cardDrive',
+    label: '卡面驱动（4选1）',
+    exclusive: true,
+    options: [
+      { label: '⏸️ 停驻当下', id: '984dc25d-07a9-5727-b49c-ea0d9de92243', match: '选-卡面驱动·停驻当下' },
+      { label: '🌱 设定造戏', id: '7a267bfd-d034-58a6-8ff1-c6a0891b5e3a', match: '选-卡面驱动·设定造戏' },
+      { label: '🧭 主线伏笔', id: '1d18b34c-fa33-5157-8cd4-c21ec392964f', match: '选-卡面驱动·主线伏笔' },
+      { label: '🔥 矛盾挑事', id: 'deb7b740-c93b-5518-b386-855e018badb0', match: '选-卡面驱动·矛盾挑事' },
+    ],
+  },
   {
     key: 'wordCount',
     label: '字数',
@@ -77,6 +176,7 @@ const MIAO_GROUPS = [
 ];
 
 const MIAO_STYLES = [
+  { label: '半句情话', id: 'eeee918a-3549-4bc5-86b3-656976c94eb0', match: '文风·半句情话' },
   { label: '晋江风骨', id: '2ce82c0e-e3d3-520d-9131-5307294bc404', match: '文风·梦境·晋江风骨' },
   { label: '长佩质感', id: '03dd6f80-6400-54e3-abbf-3da4784e0f21', match: '文风·梦境·长佩质感' },
   { label: '番茄节奏', id: '79652803-f80f-51e9-9efc-389473614546', match: '文风·梦境·番茄节奏' },
@@ -129,6 +229,8 @@ const MIAO_MODEL_BOOSTS = [
 ];
 
 const MIAO_TOGGLES = [
+  { label: '🧊 情之所至', id: '5d2722e3-7401-4b4d-ba1d-3172948c5bd5', match: '情之所至' },
+  { label: '🛡️ 铁壁隔离', id: 'f8a5b31b-0e8e-4960-b9fb-4c0c325277a6', match: '铁壁视角隔离' },
   { label: '🔥 亲密总开关', id: 'e6244c5c-5ccb-543a-8199-dabd577aced0', match: '亲密总开关' },
   { label: '🔥 亲密体征栏', id: '299b4dea-6878-5823-82f9-59f9238e96c9', match: '亲密体征状态栏' },
   { label: '📖 章节头', id: '1d7508c8-3599-55d4-9279-b47bb5ec6471', match: '📖 章节头' },
@@ -139,48 +241,51 @@ const MIAO_TOGGLES = [
   { label: '🛡️ 完整输出锁', id: 'd93fbf92-bc14-5b8b-a898-1ade403f7143', match: '防截断·完整输出锁' },
 ];
 
-// 喵预设 4 套高频一键场景组合
 const MIAO_BUILTIN_SCENES = [
   {
     id: 'miao_daily',
-    name: '日常默认',
-    desc: '中字数 · 动态张弛 · 小说流全演 · 标准推演 · 关亲密',
+    name: '🌱 日常默认',
+    desc: '中字数 · 设定造戏 · 情之所至 · 关亲密',
     enable: [
       '782016bc-779a-5a26-a8f3-a1251fbd2aa6', // 中字数
       '5860abc7-d5e6-567d-8416-fb2bcc358e65', // 动态张弛
-      '6ee3fe94-8dd3-570b-8c86-599c4f92f25a', // 小说流全演
       '3bbf1ee0-6ce5-5ce4-9e73-d4d7a22fa93c', // 外显白描
       'a2bec3b3-30f5-53dc-aa8c-969a3a0d8149', // 标准推演
+      '7a267bfd-d034-58a6-8ff1-c6a0891b5e3a', // 设定造戏
+      '5d2722e3-7401-4b4d-ba1d-3172948c5bd5', // 情之所至
+      'f8a5b31b-0e8e-4960-b9fb-4c0c325277a6', // 铁壁视角隔离
     ],
     disable: [
       '25a4dac8-efbd-5c6a-97de-f2d15dd87a43',
       '5a10a798-cdfe-5693-93b0-9ea3020a6941',
       '993b2877-0df2-50cc-b8db-26065db0e0bf',
       '87e24c49-9092-58af-a63f-bd7dc16afc2d',
-      '94a4bf1f-08e9-51eb-9fa0-073096608132',
-      '9235418b-7146-517d-b41b-ad88d07bb7d9',
-      'be3aedf4-77d6-585c-9655-aaf0987e2ae7',
-      'aba32a80-ff82-5432-b724-4270e86869f5',
       '8c132bb9-3468-5226-95d5-6e0cdde2476c',
       '79f7805d-e32f-5ace-9354-376a1718f04e',
+      '984dc25d-07a9-5727-b49c-ea0d9de92243', // 停驻当下
+      '1d18b34c-fa33-5157-8cd4-c21ec392964f', // 主线伏笔
+      'deb7b740-c93b-5518-b386-855e018badb0', // 矛盾挑事
       'e6244c5c-5ccb-543a-8199-dabd577aced0', // 亲密总开关
       '299b4dea-6878-5823-82f9-59f9238e96c9', // 亲密体征栏
     ],
   },
   {
     id: 'miao_slowburn',
-    name: '慢热拉扯',
-    desc: '中字数 · 慢速聚焦 · 克制渗透 · 开防快进/慢热/情感场域',
+    name: '⏸️ 慢热拉扯',
+    desc: '停驻当下 · 慢速聚焦 · 克制渗透 · 防快进',
     enable: [
       '782016bc-779a-5a26-a8f3-a1251fbd2aa6', // 中字数
       '993b2877-0df2-50cc-b8db-26065db0e0bf', // 慢速聚焦
       '8c132bb9-3468-5226-95d5-6e0cdde2476c', // 克制渗透
       'a2bec3b3-30f5-53dc-aa8c-969a3a0d8149', // 标准推演
-      'ffe2d0a9-9c90-5505-880f-d18f14756649', // 慢热好感（按名兜底）
-      'ca9a8eaf-44eb-5140-8b2c-f13b93d2d34a', // 慢节奏防快进（按名兜底）
-      '25d3b7d3-7194-5a82-9a91-647c7e2b92cf', // 情感场域保护（按名兜底）
+      '984dc25d-07a9-5727-b49c-ea0d9de92243', // 停驻当下
+      '5d2722e3-7401-4b4d-ba1d-3172948c5bd5', // 情之所至
+      'ffe2d0a9-9c90-5505-b4ac-c7ab85fd72ef', // 慢热好感
+      'ca9a8eaf-44eb-5140-9488-190e539d9d27', // 慢节奏防快进
+      '25d3b7d3-7194-5a82-851e-52a3c3323e30', // 情感场域保护
+      'f8a5b31b-0e8e-4960-b9fb-4c0c325277a6', // 铁壁视角隔离
     ],
-    enableMatches: ['选-字数·中', '选-推进·慢速聚焦', '选-心理·克制渗透', '选-标准推演', '慢热好感', '慢节奏防快进', '情感场域保护'],
+    enableMatches: ['选-字数·中', '选-推进·慢速聚焦', '选-心理·克制渗透', '选-标准推演', '选-卡面驱动·停驻当下', '情之所至', '慢热好感', '慢节奏防快进', '情感场域保护'],
     disable: [
       '25a4dac8-efbd-5c6a-97de-f2d15dd87a43',
       '5a10a798-cdfe-5693-93b0-9ea3020a6941',
@@ -188,26 +293,87 @@ const MIAO_BUILTIN_SCENES = [
       '87e24c49-9092-58af-a63f-bd7dc16afc2d',
       '3bbf1ee0-6ce5-5ce4-9e73-d4d7a22fa93c',
       '79f7805d-e32f-5ace-9354-376a1718f04e',
+      '7a267bfd-d034-58a6-8ff1-c6a0891b5e3a',
+      '1d18b34c-fa33-5157-8cd4-c21ec392964f',
+      'deb7b740-c93b-5518-b386-855e018badb0',
+      'e6244c5c-5ccb-543a-8199-dabd577aced0',
+    ],
+  },
+  {
+    id: 'miao_mainplot',
+    name: '🧭 主线推进',
+    desc: '主线伏笔 · 大世界运转 · 情之所至',
+    enable: [
+      '782016bc-779a-5a26-a8f3-a1251fbd2aa6', // 中字数
+      '5860abc7-d5e6-567d-8416-fb2bcc358e65', // 动态张弛
+      'a2bec3b3-30f5-53dc-aa8c-969a3a0d8149', // 标准推演
+      '1d18b34c-fa33-5157-8cd4-c21ec392964f', // 主线伏笔
+      '6c72e41f-a1dc-543d-98b1-b6eb8d1ccb23', // 大世界运转与去恋爱脑
+      '5d2722e3-7401-4b4d-ba1d-3172948c5bd5', // 情之所至
+      'f8a5b31b-0e8e-4960-b9fb-4c0c325277a6', // 铁壁视角隔离
+    ],
+    enableMatches: ['选-卡面驱动·主线伏笔', '大世界运转', '情之所至'],
+    disable: [
+      '25a4dac8-efbd-5c6a-97de-f2d15dd87a43',
+      '5a10a798-cdfe-5693-93b0-9ea3020a6941',
+      '993b2877-0df2-50cc-b8db-26065db0e0bf',
+      '87e24c49-9092-58af-a63f-bd7dc16afc2d',
+      '79f7805d-e32f-5ace-9354-376a1718f04e',
+      '984dc25d-07a9-5727-b49c-ea0d9de92243',
+      '7a267bfd-d034-58a6-8ff1-c6a0891b5e3a',
+      'deb7b740-c93b-5518-b386-855e018badb0',
+      'e6244c5c-5ccb-543a-8199-dabd577aced0',
+    ],
+  },
+  {
+    id: 'miao_conflict',
+    name: '⚔️ 矛盾挑事',
+    desc: '按卡面冲突升级 · 活人反洗白 · 强交锋',
+    enable: [
+      '782016bc-779a-5a26-a8f3-a1251fbd2aa6', // 中字数
+      '5860abc7-d5e6-567d-8416-fb2bcc358e65', // 动态张弛
+      'a2bec3b3-30f5-53dc-aa8c-969a3a0d8149', // 标准推演
+      'deb7b740-c93b-5518-b386-855e018badb0', // 矛盾挑事
+      '12af88e4-078f-5145-a199-7e95468e54a6', // 活人感与反自动健康化
+      '5d2722e3-7401-4b4d-ba1d-3172948c5bd5', // 情之所至
+      'f8a5b31b-0e8e-4960-b9fb-4c0c325277a6', // 铁壁视角隔离
+    ],
+    enableMatches: ['选-卡面驱动·矛盾挑事', '活人感与反自动健康化', '情之所至'],
+    disable: [
+      '25a4dac8-efbd-5c6a-97de-f2d15dd87a43',
+      '5a10a798-cdfe-5693-93b0-9ea3020a6941',
+      '993b2877-0df2-50cc-b8db-26065db0e0bf',
+      '87e24c49-9092-58af-a63f-bd7dc16afc2d',
+      '79f7805d-e32f-5ace-9354-376a1718f04e',
+      '984dc25d-07a9-5727-b49c-ea0d9de92243',
+      '7a267bfd-d034-58a6-8ff1-c6a0891b5e3a',
+      '1d18b34c-fa33-5157-8cd4-c21ec392964f',
       'e6244c5c-5ccb-543a-8199-dabd577aced0',
     ],
   },
   {
     id: 'miao_intimate',
     name: '🔥 亲密模式',
-    desc: '开亲密总开关 + 3档清晰写实 + 慢速聚焦 + 亲密体征栏',
+    desc: '停驻当下 · 亲密全开 + 3档写实 + 体征栏',
     enable: [
       '5a10a798-cdfe-5693-93b0-9ea3020a6941', // 长字数
       '993b2877-0df2-50cc-b8db-26065db0e0bf', // 慢速聚焦
+      '984dc25d-07a9-5727-b49c-ea0d9de92243', // 停驻当下（禁新事件打断）
       'e6244c5c-5ccb-543a-8199-dabd577aced0', // 亲密总开关
       '223e6c64-9c67-5661-a7ff-0b7ab70d90fb', // 3档清晰写实
       '403d9dd6-4546-51f5-9e52-eafea4f0dcfe', // 自然写实直给
       '299b4dea-6878-5823-82f9-59f9238e96c9', // 亲密体征状态栏
+      '25d3b7d3-7194-5a82-851e-52a3c3323e30', // 情感场域保护
     ],
     disable: [
       '25a4dac8-efbd-5c6a-97de-f2d15dd87a43',
       '782016bc-779a-5a26-a8f3-a1251fbd2aa6',
       '5860abc7-d5e6-567d-8416-fb2bcc358e65',
       '87e24c49-9092-58af-a63f-bd7dc16afc2d',
+      '7a267bfd-d034-58a6-8ff1-c6a0891b5e3a',
+      '1d18b34c-fa33-5157-8cd4-c21ec392964f',
+      'deb7b740-c93b-5518-b386-855e018badb0',
+      '5d2722e3-7401-4b4d-ba1d-3172948c5bd5', // 关禁无故发情避免模型犹豫
       '4225942e-232d-5714-9221-b80779eb2b25',
       '00435d80-34ee-5086-b1e8-488f48e52bb1',
       '499ab900-ddff-5440-8a5a-745068e77186',
@@ -215,12 +381,13 @@ const MIAO_BUILTIN_SCENES = [
   },
   {
     id: 'miao_lite',
-    name: '省流快推',
-    desc: '短字数 · 明快强推 · 极简推演省Tok · 关亲密与部件',
+    name: '⚡ 省流快推',
+    desc: '短字数 · 明快强推 · 极简推演 · 设定造戏',
     enable: [
-      '25a4dac8-efbd-5c6a-97de-f2d15dd87a43', // 短字数
-      '87e24c49-9092-58af-a63f-bd7dc16afc2d', // 明快强推
-      '79f7805d-e32f-5ace-9354-376a1718f04e', // 极简推演
+      '25a4dac8-efbd-5c6a-97de-f2d15dd87a43',
+      '87e24c49-9092-58af-a63f-bd7dc16afc2d',
+      '79f7805d-e32f-5ace-9354-376a1718f04e',
+      '7a267bfd-d034-58a6-8ff1-c6a0891b5e3a',
     ],
     disable: [
       '782016bc-779a-5a26-a8f3-a1251fbd2aa6',
@@ -228,6 +395,9 @@ const MIAO_BUILTIN_SCENES = [
       '993b2877-0df2-50cc-b8db-26065db0e0bf',
       '5860abc7-d5e6-567d-8416-fb2bcc358e65',
       'a2bec3b3-30f5-53dc-aa8c-969a3a0d8149',
+      '984dc25d-07a9-5727-b49c-ea0d9de92243',
+      '1d18b34c-fa33-5157-8cd4-c21ec392964f',
+      'deb7b740-c93b-5518-b386-855e018badb0',
       'e6244c5c-5ccb-543a-8199-dabd577aced0',
       '299b4dea-6878-5823-82f9-59f9238e96c9',
       '1d7508c8-3599-55d4-9279-b47bb5ec6471',
@@ -237,6 +407,7 @@ const MIAO_BUILTIN_SCENES = [
   },
 ];
 
+// 纯透明无背景独立悬浮图标样式（无圆框、无背景色、无边框）
 const FAB_HOST_CSS = `
   #lens-float-fab {
     position: fixed !important;
@@ -244,11 +415,15 @@ const FAB_HOST_CSS = `
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    border-radius: 50% !important;
-    border: 1.5px solid rgba(196, 178, 255, 0.52) !important;
-    background: radial-gradient(circle at 35% 28%, rgba(44, 38, 66, 0.96), rgba(14, 14, 22, 0.96)) !important;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
-    color: #efe9ff !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    outline: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
     padding: 0 !important;
     margin: 0 !important;
     cursor: pointer !important;
@@ -256,28 +431,36 @@ const FAB_HOST_CSS = `
     -webkit-user-select: none !important;
     touch-action: none !important;
     -webkit-tap-highlight-color: transparent !important;
-    transition: transform 0.14s ease, box-shadow 0.18s ease, opacity 0.18s ease !important;
+    transition: transform 0.14s ease, opacity 0.18s ease !important;
     overflow: visible !important;
   }
   #lens-float-fab[hidden] { display: none !important; }
-  #lens-float-fab:active { transform: scale(0.92) !important; }
-  #lens-float-fab .lff-glyph {
-    font-size: 19px !important;
-    line-height: 1 !important;
+  #lens-float-fab:active { transform: scale(0.88) !important; }
+  #lens-float-fab .lff-svg {
+    width: 100% !important;
+    height: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     pointer-events: none !important;
-    color: #d8caff !important;
-    text-shadow: 0 0 10px rgba(154, 128, 255, 0.72) !important;
+  }
+  #lens-float-fab .lff-svg svg {
+    width: 100% !important;
+    height: 100% !important;
+    display: block !important;
+    pointer-events: none !important;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 6px rgba(183, 158, 255, 0.36)) !important;
   }
   #lens-float-fab .lff-dot {
     position: absolute !important;
     right: -2px !important;
     top: -2px !important;
-    min-width: 15px !important;
-    height: 15px !important;
+    min-width: 14px !important;
+    height: 14px !important;
     padding: 0 3px !important;
     border-radius: 999px !important;
-    border: 1.5px solid #12121b !important;
-    font-size: 9px !important;
+    border: 1px solid rgba(10, 10, 16, 0.9) !important;
+    font-size: 8.5px !important;
     font-weight: 700 !important;
     line-height: 12px !important;
     display: flex !important;
@@ -286,17 +469,27 @@ const FAB_HOST_CSS = `
     pointer-events: none !important;
     box-sizing: border-box !important;
   }
+  #lens-float-fab[data-badge="0"] .lff-dot,
+  #lens-float-fab[data-think="preset"] .lff-dot {
+    display: none !important;
+  }
   #lens-float-fab[data-think="forbid"] .lff-dot {
     background: #8668eb !important;
     color: #ffffff !important;
-    box-shadow: 0 0 8px rgba(134, 104, 235, 0.75) !important;
   }
   #lens-float-fab[data-think="allow"] .lff-dot {
     background: #10b981 !important;
     color: #03221a !important;
   }
-  #lens-float-fab[data-think="preset"] .lff-dot {
-    display: none !important;
+  #lens-preset-float-win-host {
+    position: fixed !important;
+    left: var(--pf-vp-left, 0px) !important;
+    top: var(--pf-vp-top, 0px) !important;
+    width: var(--pf-vp-w, 100vw) !important;
+    height: var(--pf-vp-h, 100dvh) !important;
+    z-index: 2147483642 !important;
+    pointer-events: none !important;
+    isolation: isolate !important;
   }
 `;
 
@@ -313,44 +506,53 @@ const PANEL_SHADOW_CSS = `
   button, input, select { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
 
   @keyframes pfPopIn {
-    from { transform: scale(0.95) translateY(8px); opacity: 0.2; }
-    to { transform: scale(1) translateY(0); opacity: 1; }
+    from { opacity: 0.2; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
   }
+  /* 关键修复：绝对铺满 visualViewport 宿主容器，Flex 居中 + relative 子窗体，iOS Safari 绝不再向上偏移截断 */
   .veil {
-    position: fixed;
+    position: absolute;
     inset: 0;
+    width: 100%;
+    height: 100%;
     pointer-events: auto;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    background: rgba(0, 0, 0, 0.58);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: max(14px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));
+    padding: calc(14px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));
   }
   .win {
-    position: fixed;
+    position: relative;
     z-index: 3;
-    width: min(382px, 94vw);
-    height: min(636px, 84dvh);
-    max-height: calc(100dvh - 28px);
+    width: min(386px, 100%);
+    height: min(630px, 100%);
+    max-height: 100%;
     border-radius: 20px;
-    background: rgba(12, 12, 18, 0.97);
-    border: 1px solid rgba(183, 158, 255, 0.26);
-    box-shadow: 0 24px 68px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    background: #111118;
+    border: 1px solid rgba(183, 158, 255, 0.28);
+    box-shadow: 0 24px 68px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    animation: pfPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: pfPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
   }
+  .win.dragged {
+    position: fixed;
+    max-width: calc(100vw - 16px);
+  }
+
   .head {
     flex: 0 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 12px 13px 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 11px 13px 9px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    background: #14141e;
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -358,7 +560,7 @@ const PANEL_SHADOW_CSS = `
   .head:active { cursor: grabbing; }
   .head-l { min-width: 0; flex: 1; }
   .head-title {
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 700;
     color: #ffffff;
     display: flex;
@@ -367,7 +569,7 @@ const PANEL_SHADOW_CSS = `
   }
   .head-sub {
     font-size: 11px;
-    color: rgba(182, 184, 208, 0.75);
+    color: rgba(182, 184, 208, 0.78);
     margin-top: 2px;
     white-space: nowrap;
     overflow: hidden;
@@ -378,20 +580,20 @@ const PANEL_SHADOW_CSS = `
     height: 27px;
     padding: 0 9px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.07);
     color: #eef0fa;
     font-size: 11px;
     cursor: pointer;
     white-space: nowrap;
   }
-  .hbtn:hover { background: rgba(134, 104, 235, 0.24); border-color: rgba(183, 158, 255, 0.44); color: #fff; }
+  .hbtn:hover { background: rgba(134, 104, 235, 0.26); border-color: rgba(183, 158, 255, 0.46); color: #fff; }
   .xbtn {
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.07);
     color: #ffffff;
     font-size: 17px;
     line-height: 1;
@@ -405,18 +607,18 @@ const PANEL_SHADOW_CSS = `
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
-    margin: 9px 12px 7px;
+    margin: 8px 12px 6px;
     padding: 3px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.055);
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
   .tab {
-    height: 30px;
+    height: 29px;
     border: none;
     border-radius: 999px;
     background: transparent;
-    color: rgba(196, 198, 220, 0.78);
+    color: rgba(196, 198, 220, 0.8);
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
@@ -434,24 +636,24 @@ const PANEL_SHADOW_CSS = `
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    padding: 2px 12px 16px;
+    padding: 3px 12px 16px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
   }
 
   .card {
-    border-radius: 14px;
+    border-radius: 13px;
     padding: 10px 11px;
-    background: rgba(255, 255, 255, 0.038);
+    background: rgba(255, 255, 255, 0.042);
     border: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
   }
   .card.accent {
-    background: linear-gradient(150deg, rgba(134, 104, 235, 0.13), rgba(20, 20, 30, 0.65));
-    border-color: rgba(183, 158, 255, 0.3);
+    background: linear-gradient(150deg, rgba(134, 104, 235, 0.14), rgba(22, 22, 34, 0.85));
+    border-color: rgba(183, 158, 255, 0.32);
   }
   .sec-row {
     display: flex;
@@ -469,26 +671,60 @@ const PANEL_SHADOW_CSS = `
   }
   .sec-sub {
     font-size: 10.5px;
-    color: rgba(176, 178, 204, 0.72);
+    color: rgba(176, 178, 204, 0.76);
   }
 
-  .seg3 {
+  /* 第二人称 Airp vs 第三人称小说 大按钮双卡 */
+  .dual-mode-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
   }
-  .seg4 {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 5px;
+  .dual-mode-btn {
+    position: relative;
+    padding: 9px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background: rgba(255, 255, 255, 0.05);
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    transition: background 0.14s ease, border-color 0.14s ease;
   }
+  .dual-mode-btn:hover { background: rgba(255, 255, 255, 0.09); }
+  .dual-mode-btn.active {
+    background: linear-gradient(145deg, rgba(134, 104, 235, 0.32), rgba(76, 56, 150, 0.24));
+    border-color: rgba(196, 178, 255, 0.78);
+    box-shadow: 0 4px 16px rgba(134, 104, 235, 0.22);
+  }
+  .dm-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .dm-title { font-size: 12.5px; font-weight: 700; color: #ffffff; }
+  .dm-tag {
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: #8668eb;
+    color: #ffffff;
+    font-weight: 600;
+  }
+  .dm-desc { font-size: 10.5px; color: rgba(206, 208, 228, 0.8); line-height: 1.35; }
+
+  .seg3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .seg4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
   .seg-btn {
-    height: 31px;
-    padding: 0 6px;
+    height: 30px;
+    padding: 0 5px;
     border-radius: 9px;
     border: 1px solid rgba(255, 255, 255, 0.1);
     background: rgba(255, 255, 255, 0.05);
-    color: rgba(220, 222, 240, 0.86);
+    color: rgba(220, 222, 240, 0.88);
     font-size: 11.5px;
     font-weight: 500;
     cursor: pointer;
@@ -497,32 +733,52 @@ const PANEL_SHADOW_CSS = `
     text-overflow: ellipsis;
   }
   .seg-btn.active {
-    background: rgba(134, 104, 235, 0.34);
+    background: rgba(134, 104, 235, 0.36);
     border-color: rgba(183, 158, 255, 0.68);
     color: #ffffff;
     font-weight: 600;
   }
   .seg-btn.forbid-on {
-    background: rgba(244, 63, 94, 0.24);
-    border-color: rgba(251, 113, 133, 0.62);
+    background: rgba(244, 63, 94, 0.26);
+    border-color: rgba(251, 113, 133, 0.65);
     color: #ffe4e6;
     font-weight: 600;
   }
   .status-line {
-    font-size: 11px;
-    color: rgba(196, 198, 220, 0.78);
+    font-size: 10.5px;
+    color: rgba(196, 198, 220, 0.8);
     padding: 5px 8px;
     border-radius: 8px;
-    background: rgba(0, 0, 0, 0.28);
-    line-height: 1.45;
+    background: rgba(0, 0, 0, 0.34);
+    line-height: 1.42;
   }
 
-  /* 自定义方案区 */
-  .scheme-list {
-    display: flex;
-    flex-direction: column;
+  /* 8款独立悬浮图标选择器 */
+  .icon-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
+  .icon-opt {
+    padding: 7px 4px 6px;
+    border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.04);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .icon-opt.active {
+    background: rgba(134, 104, 235, 0.24);
+    border-color: rgba(196, 178, 255, 0.72);
+  }
+  .icon-opt-svg { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; }
+  .icon-opt-svg svg { width: 28px; height: 28px; }
+  .icon-opt-name { font-size: 10px; color: rgba(226, 228, 244, 0.88); white-space: nowrap; }
+
+  .scheme-list { display: flex; flex-direction: column; gap: 6px; }
   .scheme-row {
     display: flex;
     align-items: center;
@@ -530,32 +786,12 @@ const PANEL_SHADOW_CSS = `
     gap: 6px;
     padding: 7px 9px;
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.045);
+    background: rgba(255, 255, 255, 0.048);
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
-  .scheme-main {
-    min-width: 0;
-    flex: 1;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .scheme-name {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: #f6f6fc;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .scheme-meta {
-    font-size: 10.5px;
-    color: rgba(176, 178, 202, 0.72);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .scheme-main { min-width: 0; flex: 1; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+  .scheme-name { font-size: 12.5px; font-weight: 600; color: #f6f6fc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scheme-meta { font-size: 10.5px; color: rgba(176, 178, 202, 0.74); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .scheme-acts { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
   .mini-pill {
     height: 24px;
@@ -568,29 +804,11 @@ const PANEL_SHADOW_CSS = `
     cursor: pointer;
     white-space: nowrap;
   }
-  .mini-pill.pri {
-    background: rgba(134, 104, 235, 0.3);
-    border-color: rgba(183, 158, 255, 0.55);
-    color: #ffffff;
-    font-weight: 600;
-  }
-  .mini-pill.danger {
-    color: #fca5a5;
-    border-color: rgba(248, 113, 113, 0.35);
-    background: rgba(239, 68, 68, 0.12);
-  }
-  .save-inline {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
+  .mini-pill.pri { background: rgba(134, 104, 235, 0.32); border-color: rgba(183, 158, 255, 0.56); color: #ffffff; font-weight: 600; }
+  .mini-pill.danger { color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); background: rgba(239, 68, 68, 0.12); }
+  .save-inline { display: flex; gap: 6px; align-items: center; }
 
-  /* 喵预设场景卡片 2x2 */
-  .scene-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
+  .scene-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .scene-card {
     padding: 8px 9px;
     border-radius: 11px;
@@ -604,11 +822,10 @@ const PANEL_SHADOW_CSS = `
   }
   .scene-card:hover { background: rgba(134, 104, 235, 0.18); border-color: rgba(183, 158, 255, 0.45); }
   .scene-card-t { font-size: 12.5px; font-weight: 600; color: #ffffff; }
-  .scene-card-d { font-size: 10.5px; color: rgba(188, 190, 212, 0.76); line-height: 1.35; }
+  .scene-card-d { font-size: 10.5px; color: rgba(188, 190, 212, 0.78); line-height: 1.35; }
 
-  /* 快捷标签组 */
   .qgroup { display: flex; flex-direction: column; gap: 5px; }
-  .qlabel { font-size: 11px; color: rgba(182, 184, 208, 0.78); font-weight: 600; }
+  .qlabel { font-size: 11px; color: rgba(182, 184, 208, 0.8); font-weight: 600; }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; }
   .chip {
     height: 27px;
@@ -622,27 +839,21 @@ const PANEL_SHADOW_CSS = `
     white-space: nowrap;
   }
   .chip:hover { background: rgba(255, 255, 255, 0.11); }
-  .chip.active {
-    background: #8668eb;
-    border-color: rgba(196, 178, 255, 0.78);
-    color: #ffffff;
-    font-weight: 600;
-  }
+  .chip.active { background: #8668eb; border-color: rgba(196, 178, 255, 0.78); color: #ffffff; font-weight: 600; }
 
   .inp {
     width: 100%;
     height: 33px;
     padding: 0 10px;
     border-radius: 9px;
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.065);
     color: #ffffff;
     font-size: 12.5px;
     outline: none;
   }
   .inp:focus { border-color: rgba(183, 158, 255, 0.65); }
 
-  /* 条目分组折叠 */
   .grp {
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.09);
@@ -658,16 +869,7 @@ const PANEL_SHADOW_CSS = `
     background: rgba(255, 255, 255, 0.045);
     cursor: pointer;
   }
-  .grp-name {
-    min-width: 0;
-    flex: 1;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: #f0f0ff;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .grp-name { min-width: 0; flex: 1; font-size: 12.5px; font-weight: 600; color: #f0f0ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .grp-cnt { font-size: 10.5px; color: rgba(176, 178, 200, 0.74); font-variant-numeric: tabular-nums; flex-shrink: 0; }
   .grp-body { display: flex; flex-direction: column; border-top: 1px solid rgba(255, 255, 255, 0.06); }
   .erow {
@@ -728,19 +930,8 @@ const PANEL_SHADOW_CSS = `
     text-align: left;
   }
   .opt-item > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .opt-item.active {
-    background: rgba(134, 104, 235, 0.24);
-    border-color: rgba(183, 158, 255, 0.56);
-    color: #ffffff;
-    font-weight: 600;
-  }
-  .empty {
-    padding: 22px 10px;
-    text-align: center;
-    color: rgba(176, 178, 202, 0.72);
-    font-size: 12px;
-    line-height: 1.55;
-  }
+  .opt-item.active { background: rgba(134, 104, 235, 0.26); border-color: rgba(183, 158, 255, 0.58); color: #ffffff; font-weight: 600; }
+  .empty { padding: 18px 10px; text-align: center; color: rgba(176, 178, 202, 0.74); font-size: 12px; line-height: 1.55; }
 `;
 
 export function initPresetFloat() {
@@ -753,23 +944,29 @@ export function initPresetFloat() {
     try { P[INSTANCE].destroy(); } catch (_) {}
   }
 
+  const VALID_ICONS = FAB_ICONS.map((x) => x.id);
   const DEFAULT_PREFS = {
     nativeThinkingMode: 'forbid', // 'forbid' | 'preset' | 'allow'
     forbidEffort: 'auto',         // 'auto' | 'none' | 'minimal' | 'low'
     showFab: true,
-    fabSize: 44,                  // 38 | 44 | 50
+    fabSize: 42,                  // 34 | 42 | 50
+    fabIcon: 'paw',               // paw | star | cat | moon | butterfly | prism | quill | orbit
+    fabShowBadge: false,          // 默认关闭「禁」角标，保持纯独立透明图标
   };
 
   function loadPrefs() {
     try {
-      const raw = P.localStorage.getItem(PREFS_KEY);
+      const rawV3 = P.localStorage.getItem(PREFS_KEY);
+      const raw = rawV3 || P.localStorage.getItem(LEGACY_PREFS_KEY_V2) || P.localStorage.getItem(LEGACY_PREFS_KEY);
       if (!raw) return Object.assign({}, DEFAULT_PREFS);
       const p = JSON.parse(raw);
       return {
         nativeThinkingMode: ['forbid', 'preset', 'allow'].includes(p.nativeThinkingMode) ? p.nativeThinkingMode : 'forbid',
         forbidEffort: ['auto', 'none', 'minimal', 'low'].includes(p.forbidEffort) ? p.forbidEffort : 'auto',
         showFab: p.showFab !== false,
-        fabSize: [38, 44, 50].includes(Number(p.fabSize)) ? Number(p.fabSize) : 44,
+        fabSize: [34, 42, 50].includes(Number(p.fabSize)) ? Number(p.fabSize) : 42,
+        fabIcon: (rawV3 && VALID_ICONS.includes(p.fabIcon)) ? p.fabIcon : 'paw',
+        fabShowBadge: p.fabShowBadge === true,
       };
     } catch (_) {
       return Object.assign({}, DEFAULT_PREFS);
@@ -805,14 +1002,15 @@ export function initPresetFloat() {
   let fabPos = loadFabPos();
   let dead = false;
   let winOpen = false;
+  let preloaderGone = false;
   let winTab = 'quick';       // 'quick' | 'entries' | 'presets'
   let entryFilter = 'all';    // 'all' | 'on'
   let searchKw = '';
   let collapsedGroups = new Set();
   let saveInputOpen = false;
   let saveNameDraft = '';
-  let winPos = null;          // { left, top } once dragged
-  let lastInterceptInfo = ''; // live diagnostic string
+  let winPos = null;          // { left, top } only after user drags
+  let lastInterceptInfo = '';
   let modalHost = null;
   let modalSr = null;
 
@@ -829,8 +1027,21 @@ export function initPresetFloat() {
     try { P.localStorage.setItem(FAB_POS_KEY, JSON.stringify(fabPos)); } catch (_) {}
   }
 
+  function fitModalViewport() {
+    if (!modalHost) return;
+    const v = P.visualViewport;
+    const w = Math.round((v && v.width) || P.innerWidth || D.documentElement.clientWidth || 390);
+    const h = Math.round((v && v.height) || P.innerHeight || D.documentElement.clientHeight || 700);
+    const ox = Math.round((v && v.offsetLeft) || 0);
+    const oy = Math.round((v && v.offsetTop) || 0);
+    modalHost.style.setProperty('--pf-vp-w', `${w}px`);
+    modalHost.style.setProperty('--pf-vp-h', `${h}px`);
+    modalHost.style.setProperty('--pf-vp-left', `${ox}px`);
+    modalHost.style.setProperty('--pf-vp-top', `${oy}px`);
+  }
+
   // =========================================================================
-  // 1. 禁止原生思考 Fetch 拦截器（缝合自 双马尾插件 v5.5.4）
+  // 1. 禁止原生思考 Fetch 拦截器（零开销同步直通非聊天请求 + 严格绑定 P）
   // =========================================================================
   function mergeForbidEffortIntoIncludeBody(raw, effort) {
     const eff = String(effort || 'minimal');
@@ -940,7 +1151,6 @@ export function initPresetFloat() {
             includeThoughts: false,
           });
         }
-        // 注入 Google systemInstruction 跳过思考头
         if (cloned.systemInstruction && Array.isArray(cloned.systemInstruction.parts) && cloned.systemInstruction.parts.length) {
           cloned.systemInstruction = Object.assign({}, cloned.systemInstruction, {
             parts: cloned.systemInstruction.parts.map((pt, i) => (
@@ -992,66 +1202,83 @@ export function initPresetFloat() {
   }
 
   let origFetch = null;
+  let fetchInstalled = false;
+
+  async function runInterceptedChatFetch(rawFetch, input, init, rawArgs) {
+    try {
+      let bodyStr = null;
+      if (init && typeof init.body === 'string') {
+        bodyStr = init.body;
+      } else if (input && typeof input === 'object' && typeof input.clone === 'function' && (!init || init.body === undefined)) {
+        try { bodyStr = await input.clone().text(); } catch (_) {}
+      }
+      if (!bodyStr || bodyStr.trim()[0] !== '{') {
+        return rawFetch.apply(P, rawArgs);
+      }
+      const parsed = JSON.parse(bodyStr);
+      const nextObj = transformThinkingPayload(parsed);
+      if (!nextObj) {
+        return rawFetch.apply(P, rawArgs);
+      }
+      const nextBody = JSON.stringify(nextObj);
+      if (init && typeof init === 'object') {
+        const nextInit = Object.assign({}, init, { body: nextBody });
+        return rawFetch.call(P, input, nextInit);
+      }
+      if (input && typeof input === 'object' && typeof input.url === 'string') {
+        const hdrs = new P.Headers(input.headers || undefined);
+        hdrs.delete('content-length');
+        return rawFetch.call(P, input.url, {
+          method: input.method || 'POST',
+          headers: hdrs,
+          credentials: input.credentials || 'same-origin',
+          mode: input.mode,
+          signal: input.signal,
+          body: nextBody,
+        });
+      }
+      return rawFetch.call(P, input, { method: 'POST', body: nextBody });
+    } catch (err) {
+      console.warn('[Lens PresetFloat] 思考拦截回退直通:', err);
+      return rawFetch.apply(P, rawArgs);
+    }
+  }
+
   function installFetchInterceptor() {
-    if (typeof P.fetch !== 'function') return;
-    if (P.fetch[FETCH_MARK]) return;
-    origFetch = P.fetch;
-    const wrapped = async function lensThinkingWrappedFetch(input, init) {
+    if (fetchInstalled || typeof P.fetch !== 'function') return;
+    if (P.fetch[FETCH_MARK]) {
+      fetchInstalled = true;
+      return;
+    }
+    const rawFetch = P.fetch;
+    origFetch = rawFetch;
+    const wrapped = function lensThinkingWrappedFetch(input, init) {
       if (dead || prefs.nativeThinkingMode === 'preset') {
-        return origFetch.apply(this, arguments);
+        return rawFetch.apply(P, arguments);
       }
-      try {
-        const url = typeof input === 'string'
-          ? input
-          : (input && typeof input.url === 'string' ? input.url : '');
-        if (!url || !CHAT_ENDPOINT_RX.test(url)) {
-          return origFetch.apply(this, arguments);
-        }
-        let bodyStr = null;
-        if (init && typeof init.body === 'string') bodyStr = init.body;
-        else if (input && typeof input === 'object' && typeof input.clone === 'function' && (!init || init.body === undefined)) {
-          try { bodyStr = await input.clone().text(); } catch (_) {}
-        }
-        if (!bodyStr || bodyStr.trim()[0] !== '{') {
-          return origFetch.apply(this, arguments);
-        }
-        const parsed = JSON.parse(bodyStr);
-        const nextObj = transformThinkingPayload(parsed);
-        if (!nextObj) {
-          return origFetch.apply(this, arguments);
-        }
-        const nextBody = JSON.stringify(nextObj);
-        if (init && typeof init === 'object') {
-          const nextInit = Object.assign({}, init, { body: nextBody });
-          return origFetch.call(this, input, nextInit);
-        }
-        if (input && typeof input === 'object' && typeof input.url === 'string') {
-          const hdrs = new Headers(input.headers || undefined);
-          hdrs.delete('content-length');
-          return origFetch.call(this, input.url, {
-            method: input.method || 'POST',
-            headers: hdrs,
-            credentials: input.credentials || 'same-origin',
-            mode: input.mode,
-            signal: input.signal,
-            body: nextBody,
-          });
-        }
-        return origFetch.call(this, input, { method: 'POST', body: nextBody });
-      } catch (err) {
-        console.warn('[Lens PresetFloat] 思考拦截回退直通:', err);
-        return origFetch.apply(this, arguments);
+      const url = typeof input === 'string'
+        ? input
+        : (input && typeof input.url === 'string' ? input.url : '');
+      if (!url || !CHAT_ENDPOINT_RX.test(url)) {
+        return rawFetch.apply(P, arguments);
       }
+      return runInterceptedChatFetch(rawFetch, input, init, arguments);
     };
-    wrapped[FETCH_MARK] = true;
-    P.fetch = wrapped;
+    try {
+      wrapped[FETCH_MARK] = true;
+      P.fetch = wrapped;
+      fetchInstalled = true;
+    } catch (err) {
+      console.warn('[Lens PresetFloat] 挂载 fetch 拦截失败，已安全跳过:', err);
+    }
   }
 
   function uninstallFetchInterceptor() {
     if (origFetch && P.fetch && P.fetch[FETCH_MARK]) {
-      P.fetch = origFetch;
+      try { P.fetch = origFetch; } catch (_) {}
       origFetch = null;
     }
+    fetchInstalled = false;
   }
 
   // =========================================================================
@@ -1185,10 +1412,9 @@ export function initPresetFloat() {
       ? groupMeta.concat([{ id: '__ungrouped__', name: '其他条目' }])
       : (autoGroups.length ? [{ id: '__top__', name: '置顶 / 基础条目' }].concat(autoGroups) : []);
 
-    // 判断是否为喵预设（名字含「喵」或条目中存在喵专属标识）
     const curPresetName = getCurrentPresetName();
     const isMiao = /喵/.test(curPresetName)
-      || items.some((x) => x.id === 'e6244c5c-5ccb-543a-8199-dabd577aced0' || x.name.includes('选-字数·中') || x.name.includes('卡原生思考·系统锁'));
+      || items.some((x) => x.id === 'e6244c5c-5ccb-543a-8199-dabd577aced0' || x.id === '7a267bfd-d034-58a6-8ff1-c6a0891b5e3a' || x.name.includes('选-字数·中') || x.name.includes('选-卡面驱动') || x.name.includes('卡原生思考·系统锁'));
 
     return { items, groups: finalGroups, isMiao, curPresetName };
   }
@@ -1228,13 +1454,13 @@ export function initPresetFloat() {
     return changed;
   }
 
-  function applyBatchChanges(items, toEnableIds, toDisableIds, toEnableMatches = []) {
+  function applyBatchChanges(items, toEnableIds, toDisableIds, toEnableMatches = [], toDisableMatches = []) {
     let changed = 0;
     const enableSet = new Set(toEnableIds || []);
     const disableSet = new Set(toDisableIds || []);
     for (const it of items) {
       const hitEnable = enableSet.has(it.id) || toEnableMatches.some((m) => m && it.name.includes(m));
-      const hitDisable = !hitEnable && disableSet.has(it.id);
+      const hitDisable = !hitEnable && (disableSet.has(it.id) || toDisableMatches.some((m) => m && it.name.includes(m)));
       if (hitEnable && !it.enabled) {
         if (setPromptItemEnabled(it, true)) changed++;
       } else if (hitDisable && it.enabled) {
@@ -1259,7 +1485,18 @@ export function initPresetFloat() {
     }
   }
 
-  // 自定义方案保存 / 载入
+  function detectDualRpMode(items) {
+    const pov2 = findItem(items, 'a3929f59-e97a-57f6-b8f3-304b1a49b320', '选-人称·第二人称');
+    const pov3 = findItem(items, '70b70790-2091-5236-854d-23551c12ef5b', '选-人称·第三人称');
+    const noSteal = findItem(items, '94a4bf1f-08e9-51eb-9fa0-073096608132', '选-抢话·绝对不抢话');
+    const novelFlow = findItem(items, '6ee3fe94-8dd3-570b-8c86-599c4f92f25a', '选-抢话·小说流梦境转述全演')
+      || findItem(items, 'be3aedf4-77d6-585c-9655-aaf0987e2ae7', '选-抢话·小说流无纲')
+      || findItem(items, 'aba32a80-ff82-5432-b724-4270e86869f5', '选-抢话·小说流无缝');
+    if (pov2 && pov2.enabled && noSteal && noSteal.enabled) return 'airp';
+    if (pov3 && pov3.enabled && novelFlow && novelFlow.enabled) return 'novel';
+    return '';
+  }
+
   function captureCurrentScheme(name, overwriteId = '') {
     const { items, curPresetName } = readPresetData();
     const enabledIds = items.filter((x) => x.enabled).map((x) => x.id);
@@ -1307,7 +1544,7 @@ export function initPresetFloat() {
   }
 
   // =========================================================================
-  // 3. 挂载常驻可拖动悬浮球（直接挂在 body 上，与双马尾插件同等高可靠性）
+  // 3. 挂载纯透明无底框独立悬浮图标
   // =========================================================================
   const oldFabStyle = D.getElementById('lens-float-fab-style');
   if (oldFabStyle) oldFabStyle.remove();
@@ -1323,22 +1560,38 @@ export function initPresetFloat() {
   fabBtn.type = 'button';
   fabBtn.title = '打开透镜预设与防思考悬浮窗（可拖动）';
   fabBtn.setAttribute('aria-label', '打开预设悬浮窗');
-  fabBtn.innerHTML = '<span class="lff-glyph">✦</span><span class="lff-dot">禁</span>';
+  fabBtn.innerHTML = '<span class="lff-svg"></span><span class="lff-dot">禁</span>';
   D.body.appendChild(fabBtn);
 
+  let renderedFabIconId = '';
   function syncFabAppearance() {
     if (!fabBtn) return;
-    const sz = prefs.fabSize || 44;
+    const sz = prefs.fabSize || 42;
     fabBtn.style.width = `${sz}px`;
     fabBtn.style.height = `${sz}px`;
-    fabBtn.hidden = !prefs.showFab || winOpen;
+    let preVisible = false;
+    if (!preloaderGone) {
+      const pre = D.getElementById('preloader');
+      preVisible = Boolean(pre && P.getComputedStyle && P.getComputedStyle(pre).display !== 'none');
+      if (!preVisible) preloaderGone = true;
+    }
+    fabBtn.hidden = !prefs.showFab || winOpen || preVisible;
     fabBtn.setAttribute('data-think', prefs.nativeThinkingMode);
+    fabBtn.setAttribute('data-badge', prefs.fabShowBadge ? '1' : '0');
+
+    const iconObj = FAB_ICONS.find((x) => x.id === prefs.fabIcon) || FAB_ICONS[0];
+    if (renderedFabIconId !== iconObj.id) {
+      renderedFabIconId = iconObj.id;
+      const svgBox = fabBtn.querySelector('.lff-svg');
+      if (svgBox) svgBox.innerHTML = iconObj.svg;
+    }
+
     const dot = fabBtn.querySelector('.lff-dot');
     if (dot) {
       dot.textContent = prefs.nativeThinkingMode === 'forbid' ? '禁' : (prefs.nativeThinkingMode === 'allow' ? '思' : '');
     }
-    const vh = P.innerHeight || 700;
-    const topPx = Math.round(Math.max(52, Math.min(vh - sz - 78, (vh * fabPos.topPct) / 100)));
+    const vh = (P.visualViewport && P.visualViewport.height) || P.innerHeight || 700;
+    const topPx = Math.round(Math.max(54, Math.min(vh - sz - 80, (vh * fabPos.topPct) / 100)));
     fabBtn.style.top = `${topPx}px`;
     if (fabPos.side === 'left') {
       fabBtn.style.left = '8px';
@@ -1349,18 +1602,10 @@ export function initPresetFloat() {
     }
   }
 
-  // 悬浮球拖动 & 点击识别
   let fabDrag = null;
   fabBtn.addEventListener('pointerdown', (e) => {
     const rect = fabBtn.getBoundingClientRect();
-    fabDrag = {
-      pid: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      origL: rect.left,
-      origT: rect.top,
-      moved: false,
-    };
+    fabDrag = { pid: e.pointerId, startX: e.clientX, startY: e.clientY, origL: rect.left, origT: rect.top, moved: false };
     try { fabBtn.setPointerCapture(e.pointerId); } catch (_) {}
   });
   fabBtn.addEventListener('pointermove', (e) => {
@@ -1371,7 +1616,7 @@ export function initPresetFloat() {
     fabDrag.moved = true;
     const vw = P.innerWidth || 390;
     const vh = P.innerHeight || 700;
-    const sz = prefs.fabSize || 44;
+    const sz = prefs.fabSize || 42;
     const nl = Math.max(4, Math.min(vw - sz - 4, fabDrag.origL + dx));
     const nt = Math.max(46, Math.min(vh - sz - 18, fabDrag.origT + dy));
     fabBtn.style.left = `${Math.round(nl)}px`;
@@ -1399,10 +1644,11 @@ export function initPresetFloat() {
   fabBtn.addEventListener('pointercancel', finishFabPointer);
 
   // =========================================================================
-  // 4. 悬浮窗主体渲染（Shadow DOM 隔离）
+  // 4. 悬浮窗主体渲染（visualViewport 严格居中，彻底修复显示不全）
   // =========================================================================
   function closeWindow() {
     winOpen = false;
+    winPos = null;
     if (modalSr) unregisterShadowRoot(modalSr);
     if (modalHost) { modalHost.remove(); modalHost = null; modalSr = null; }
     syncFabAppearance();
@@ -1410,21 +1656,23 @@ export function initPresetFloat() {
 
   function openWindow(tab) {
     if (tab && ['quick', 'entries', 'presets'].includes(tab)) winTab = tab;
+    winPos = null;
     if (!modalHost) {
       modalHost = D.createElement('div');
       modalHost.id = 'lens-preset-float-win-host';
-      modalHost.style.cssText = 'position:fixed!important;inset:0!important;z-index:2147483642!important;pointer-events:none!important;isolation:isolate!important;';
       D.body.appendChild(modalHost);
       modalSr = modalHost.attachShadow({ mode: 'open' });
       registerShadowRoot(modalSr);
     }
     winOpen = true;
+    fitModalViewport();
     syncFabAppearance();
     paintModal();
   }
 
   function paintModal() {
     if (!winOpen || !modalSr || dead) return;
+    fitModalViewport();
     const prevScroll = modalSr.querySelector('.scroll') ? modalSr.querySelector('.scroll').scrollTop : 0;
 
     const { items, groups, isMiao, curPresetName } = readPresetData();
@@ -1432,13 +1680,40 @@ export function initPresetFloat() {
     const sel = getPresetSelect();
     const presetOpts = sel ? Array.from(sel.options).filter((o) => o.value || o.textContent.trim()) : [];
     const thinkLabelMap = { forbid: '禁止原生思考', preset: '跟随预设', allow: '允许原生思考' };
+    const curDualMode = detectDualRpMode(items);
 
     let bodyHtml = '';
 
     if (winTab === 'quick') {
-      // 1) 原生思考总控卡片（缝合自双马尾插件）
-      const thinkCard = `
+      // 1) 一键切换：第二人称 Airp vs 第三人称小说
+      const dualModeCard = `
         <div class="card accent">
+          <div class="sec-row">
+            <span class="sec-title">🎭 游玩视角一键切换</span>
+            <span class="sec-sub">${curDualMode === 'airp' ? '当前：第二人称 Airp' : (curDualMode === 'novel' ? '当前：第三人称小说' : '自定义组合')}</span>
+          </div>
+          <div class="dual-mode-grid">
+            <button type="button" class="dual-mode-btn ${curDualMode === 'airp' ? 'active' : ''}" data-dual-mode="airp">
+              <div class="dm-top">
+                <span class="dm-title">💬 第二人称 Airp</span>
+                ${curDualMode === 'airp' ? '<span class="dm-tag">生效</span>' : ''}
+              </div>
+              <div class="dm-desc">用「你」· 不抢话 · 不扮演 User</div>
+            </button>
+            <button type="button" class="dual-mode-btn ${curDualMode === 'novel' ? 'active' : ''}" data-dual-mode="novel">
+              <div class="dm-top">
+                <span class="dm-title">📖 第三人称小说</span>
+                ${curDualMode === 'novel' ? '<span class="dm-tag">生效</span>' : ''}
+              </div>
+              <div class="dm-desc">用「他/她」· 抢话承接 · 扮演 User</div>
+            </button>
+          </div>
+        </div>
+      `;
+
+      // 2) 原生思考总控卡片
+      const thinkCard = `
+        <div class="card">
           <div class="sec-row">
             <span class="sec-title">🧠 原生思考拦截控制</span>
             <span class="sec-sub">${escHtml(thinkLabelMap[prefs.nativeThinkingMode])}</span>
@@ -1449,9 +1724,6 @@ export function initPresetFloat() {
             <button type="button" class="seg-btn ${prefs.nativeThinkingMode === 'allow' ? 'active' : ''}" data-tmode="allow">允许思考</button>
           </div>
           ${prefs.nativeThinkingMode === 'forbid' ? `
-            <div class="sec-row" style="margin-top:1px;">
-              <span class="sec-sub">禁止时强度参数 (reasoning_effort)</span>
-            </div>
             <div class="seg4">
               ${[['auto', '自动(推荐)'], ['none', 'none'], ['minimal', 'minimal'], ['low', 'low']].map(([v, l]) => `
                 <button type="button" class="seg-btn ${prefs.forbidEffort === v ? 'active' : ''}" data-teff="${v}">${l}</button>
@@ -1462,15 +1734,15 @@ export function initPresetFloat() {
             ${lastInterceptInfo
               ? `✅ 最近生效：${escHtml(lastInterceptInfo)}`
               : (prefs.nativeThinkingMode === 'forbid'
-                ? '已开启请求级禁止原生思考：自动下压 reasoning_effort / thinkingConfig 并注入 SKIP 思考指令，无需额外脚本。'
+                ? '已开启请求级禁止原生思考：自动下压思考参数并注入 SKIP 跳过思考指令。'
                 : (prefs.nativeThinkingMode === 'allow'
-                  ? '已开启允许原生思考：自动清理预设中的禁思考冲突语句。'
-                  : '当前为「跟随预设」直通模式，不干预请求参数。'))}
+                  ? '已开启允许原生思考：自动清理预设中的禁思考冲突指令。'
+                  : '当前「跟随预设」直通，不干预思考参数。'))}
           </div>
         </div>
       `;
 
-      // 2) 我的自定义方案（支持保存当前条目开关 + 原生思考组合）
+      // 3) 我的自定义方案
       const schemesCard = `
         <div class="card">
           <div class="sec-row">
@@ -1479,7 +1751,7 @@ export function initPresetFloat() {
           </div>
           ${saveInputOpen ? `
             <div class="save-inline">
-              <input class="inp" id="pf-save-name" type="text" placeholder="方案名（如：长佩慢热 / 深夜亲密）…" value="${escHtml(saveNameDraft)}">
+              <input class="inp" id="pf-save-name" type="text" placeholder="方案名（如：Airp日常 / 深夜小说）…" value="${escHtml(saveNameDraft)}">
               <button type="button" class="mini-pill pri" id="pf-save-go" style="height:33px;padding:0 12px;">保存</button>
             </div>
           ` : ''}
@@ -1493,17 +1765,17 @@ export function initPresetFloat() {
                   </div>
                   <div class="scheme-acts">
                     <button type="button" class="mini-pill pri" data-load-scheme="${escHtml(s.id)}">切换</button>
-                    <button type="button" class="mini-pill" data-ow-scheme="${escHtml(s.id)}" title="用当前设置覆盖此方案">覆盖</button>
+                    <button type="button" class="mini-pill" data-ow-scheme="${escHtml(s.id)}" title="用当前设置覆盖">覆盖</button>
                     <button type="button" class="mini-pill danger" data-del-scheme="${escHtml(s.id)}" title="删除">删</button>
                   </div>
                 </div>
               `).join('')}
             </div>
-          ` : '<div class="empty" style="padding:10px 6px;">调好下方开关与原生思考后，点右上角「+ 保存当前设置」即可随时一键切换。</div>'}
+          ` : '<div class="empty" style="padding:8px 6px;">调好视角、开关与原生思考后，点右上角「+ 保存当前设置」即可随时一键切回。</div>'}
         </div>
       `;
 
-      // 3) 喵预设专属快速切换（仅在当前预设含喵预设条目时展示）
+      // 4) 喵预设专属快速切换
       let miaoCard = '';
       if (isMiao) {
         const activeStyleIt = MIAO_STYLES.find((st) => {
@@ -1515,7 +1787,7 @@ export function initPresetFloat() {
           <div class="card">
             <div class="sec-row">
               <span class="sec-title">🐱 喵预设一键场景</span>
-              <span class="sec-sub">点一下组合切换</span>
+              <span class="sec-sub">保留当前人称/抢话</span>
             </div>
             <div class="scene-grid">
               ${MIAO_BUILTIN_SCENES.map((sc) => `
@@ -1600,16 +1872,9 @@ export function initPresetFloat() {
             </div>
           </div>
         `;
-      } else {
-        miaoCard = `
-          <div class="card">
-            <div class="sec-title">🐱 喵预设快捷区</div>
-            <div class="empty" style="padding:10px 6px;">当前预设为「${escHtml(curPresetName)}」。切到 <b>喵-v10</b> 预设后，此处会自动显示字数 / 推进 / 人称 / 抢话 / 肘击 / 亲密 / 文风等专属快切面板；其他预设可直接在上方「自定义方案」或「📋 条目开关」页自由管理。</div>
-          </div>
-        `;
       }
 
-      bodyHtml = thinkCard + schemesCard + miaoCard;
+      bodyHtml = dualModeCard + thinkCard + schemesCard + miaoCard;
     } else if (winTab === 'entries') {
       const kw = searchKw.trim().toLowerCase();
       let filtered = items;
@@ -1679,6 +1944,37 @@ export function initPresetFloat() {
       const filtered = kw ? presetOpts.filter((o) => o.textContent.toLowerCase().includes(kw)) : presetOpts;
       bodyHtml = `
         <div class="card">
+          <div class="sec-row">
+            <span class="sec-title">✨ 悬浮图标样式（纯透明无底框）</span>
+            <span class="sec-sub">点选即刻更换</span>
+          </div>
+          <div class="icon-grid">
+            ${FAB_ICONS.map((ic) => `
+              <button type="button" class="icon-opt ${prefs.fabIcon === ic.id ? 'active' : ''}" data-fab-icon="${ic.id}">
+                <span class="icon-opt-svg">${ic.svg}</span>
+                <span class="icon-opt-name">${escHtml(ic.name)}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="sec-row" style="margin-top:2px;">
+            <span class="sec-sub">图标大小</span>
+            <div class="chips">
+              ${[[34, '小'], [42, '中'], [50, '大']].map(([sz, lbl]) => `
+                <button type="button" class="chip ${prefs.fabSize === sz ? 'active' : ''}" data-fab-sz="${sz}">${lbl}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="sec-row">
+            <span style="font-size:12px;">显示独立悬浮图标</span>
+            <button type="button" class="sw ${prefs.showFab ? 'on' : ''}" id="pf-sw-fab"></button>
+          </div>
+          <div class="sec-row">
+            <span style="font-size:12px;">图标右上角显示「禁/思」微标</span>
+            <button type="button" class="sw ${prefs.fabShowBadge ? 'on' : ''}" id="pf-sw-badge"></button>
+          </div>
+        </div>
+
+        <div class="card">
           <div class="sec-title">🔄 切换酒馆对话预设 (${presetOpts.length})</div>
           <input class="inp" id="pf-search" type="text" placeholder="搜索预设名称…" value="${escHtml(searchKw)}">
           <div style="display:flex;flex-direction:column;gap:6px;">
@@ -1690,29 +1986,15 @@ export function initPresetFloat() {
               : '<div class="empty">未找到匹配的对话预设</div>'}
           </div>
         </div>
-        <div class="card">
-          <div class="sec-title">⚙ 悬浮球显示设置</div>
-          <div class="sec-row">
-            <span style="font-size:12.5px;">显示可拖动悬浮球（关闭后仍可从 ☰ 中控台或 🪄 菜单打开）</span>
-            <button type="button" class="sw ${prefs.showFab ? 'on' : ''}" id="pf-sw-fab"></button>
-          </div>
-          <div class="sec-row">
-            <span class="sec-sub">悬浮球大小</span>
-            <div class="chips">
-              ${[[38, '小'], [44, '中'], [50, '大']].map(([sz, lbl]) => `
-                <button type="button" class="chip ${prefs.fabSize === sz ? 'active' : ''}" data-fab-sz="${sz}">${lbl}</button>
-              `).join('')}
-            </div>
-          </div>
-        </div>
       `;
     }
 
+    const dragClass = winPos ? 'dragged' : '';
     const posStyle = winPos ? `left:${winPos.left}px;top:${winPos.top}px;` : '';
     modalSr.innerHTML = `
       <style>${PANEL_SHADOW_CSS}</style>
       <div class="veil" id="pf-veil">
-        <section class="win" id="pf-win" role="dialog" aria-label="透镜预设悬浮窗" style="${posStyle}">
+        <section class="win ${dragClass}" id="pf-win" role="dialog" aria-label="透镜预设悬浮窗" style="${posStyle}">
           <div class="head" id="pf-drag">
             <div class="head-l">
               <div class="head-title"><span>✦ 预设与思考悬浮窗</span></div>
@@ -1726,7 +2008,7 @@ export function initPresetFloat() {
           <div class="tabs">
             <button type="button" class="tab ${winTab === 'quick' ? 'active' : ''}" data-tab="quick">⚡ 快捷切换</button>
             <button type="button" class="tab ${winTab === 'entries' ? 'active' : ''}" data-tab="entries">📋 条目 (${enabledCnt})</button>
-            <button type="button" class="tab ${winTab === 'presets' ? 'active' : ''}" data-tab="presets">🔄 切预设</button>
+            <button type="button" class="tab ${winTab === 'presets' ? 'active' : ''}" data-tab="presets">✨ 图标与预设</button>
           </div>
           <div class="scroll">${bodyHtml}</div>
         </section>
@@ -1736,20 +2018,28 @@ export function initPresetFloat() {
     const newScroll = modalSr.querySelector('.scroll');
     if (newScroll && prevScroll) newScroll.scrollTop = prevScroll;
 
-    // 窗口拖动
+    // 标题栏拖动（仅在拖动位移 > 6px 后转为 fixed；双击复位居中）
     const dragHandle = modalSr.querySelector('#pf-drag');
     const winEl = modalSr.querySelector('#pf-win');
     if (dragHandle && winEl) {
+      dragHandle.addEventListener('dblclick', () => {
+        winPos = null;
+        paintModal();
+      });
       dragHandle.addEventListener('pointerdown', (e) => {
         if (e.target && e.target.closest && e.target.closest('button')) return;
         const rect = winEl.getBoundingClientRect();
         const sx = e.clientX, sy = e.clientY, ol = rect.left, ot = rect.top;
-        winEl.style.left = `${ol}px`;
-        winEl.style.top = `${ot}px`;
+        let moved = false;
         const onMove = (mv) => {
+          const dx = mv.clientX - sx;
+          const dy = mv.clientY - sy;
+          if (!moved && Math.hypot(dx, dy) < 6) return;
+          moved = true;
+          winEl.classList.add('dragged');
           const vw = P.innerWidth || 390, vh = P.innerHeight || 700;
-          const nl = Math.max(6, Math.min(vw - rect.width - 6, ol + (mv.clientX - sx)));
-          const nt = Math.max(6, Math.min(vh - 64, ot + (mv.clientY - sy)));
+          const nl = Math.max(8, Math.min(vw - rect.width - 8, ol + dx));
+          const nt = Math.max(12, Math.min(vh - 80, ot + dy));
           winPos = { left: Math.round(nl), top: Math.round(nt) };
           winEl.style.left = `${winPos.left}px`;
           winEl.style.top = `${winPos.top}px`;
@@ -1765,7 +2055,6 @@ export function initPresetFloat() {
       });
     }
 
-    // 基础事件
     modalSr.querySelector('#pf-veil').addEventListener('click', (e) => {
       if (e.target && e.target.id === 'pf-veil') closeWindow();
     });
@@ -1783,7 +2072,23 @@ export function initPresetFloat() {
       });
     });
 
-    // Tab 1: 原生思考 & 自定义方案 & 喵预设快切
+    // 一键切换：第二人称 Airp vs 第三人称小说
+    modalSr.querySelectorAll('[data-dual-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const modeKey = b.getAttribute('data-dual-mode');
+        const cfg = DUAL_RP_MODES[modeKey];
+        if (!cfg) return;
+        const hasAnyTarget = items.some((it) => cfg.enable.includes(it.id) || cfg.enableMatches.some((m) => it.name.includes(m)));
+        if (!hasAnyTarget) {
+          notify('当前预设中未找到「选-人称 / 选-抢话」条目（请先切至喵预设）', 'warning');
+          return;
+        }
+        applyBatchChanges(items, cfg.enable, cfg.disable, cfg.enableMatches, cfg.disableMatches);
+        notify(`已切换为「${cfg.label}」：${cfg.desc}`, 'success');
+        P.setTimeout(() => paintModal(), 70);
+      });
+    });
+
     modalSr.querySelectorAll('[data-tmode]').forEach((b) => {
       b.addEventListener('click', () => {
         prefs.nativeThinkingMode = b.getAttribute('data-tmode');
@@ -1843,10 +2148,7 @@ export function initPresetFloat() {
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         const sc = customSchemes.find((x) => x.id === b.getAttribute('data-ow-scheme'));
-        if (sc) {
-          captureCurrentScheme(sc.name, sc.id);
-          paintModal();
-        }
+        if (sc) { captureCurrentScheme(sc.name, sc.id); paintModal(); }
       });
     });
     modalSr.querySelectorAll('[data-del-scheme]').forEach((b) => {
@@ -1863,7 +2165,6 @@ export function initPresetFloat() {
       });
     });
 
-    // 喵预设场景一键套用
     modalSr.querySelectorAll('[data-miao-scene]').forEach((b) => {
       b.addEventListener('click', () => {
         const sc = MIAO_BUILTIN_SCENES.find((x) => x.id === b.getAttribute('data-miao-scene'));
@@ -1874,7 +2175,6 @@ export function initPresetFloat() {
       });
     });
 
-    // 喵预设单选组
     modalSr.querySelectorAll('[data-mg]').forEach((b) => {
       b.addEventListener('click', () => {
         const g = MIAO_GROUPS.find((x) => x.key === b.getAttribute('data-mg'));
@@ -1891,7 +2191,6 @@ export function initPresetFloat() {
       });
     });
 
-    // 喵预设模型肘击套组
     modalSr.querySelectorAll('[data-mboost]').forEach((b) => {
       b.addEventListener('click', () => {
         const key = b.getAttribute('data-mboost');
@@ -1911,26 +2210,20 @@ export function initPresetFloat() {
       });
     });
 
-    // 喵预设常用开关
     modalSr.querySelectorAll('[data-mtog]').forEach((b) => {
       b.addEventListener('click', () => {
         const tg = MIAO_TOGGLES[Number(b.getAttribute('data-mtog'))];
         if (!tg) return;
         const it = findItem(items, tg.id, tg.match);
-        if (it) {
-          setPromptItemEnabled(it, !it.enabled);
-          P.setTimeout(() => paintModal(), 60);
-        }
+        if (it) { setPromptItemEnabled(it, !it.enabled); P.setTimeout(() => paintModal(), 60); }
       });
     });
 
-    // 喵预设文风单选
     modalSr.querySelectorAll('[data-mstyle]').forEach((b) => {
       b.addEventListener('click', () => {
         const val = b.getAttribute('data-mstyle');
-        if (val === '__none__') {
-          applyBatchChanges(items, [], MIAO_STYLES.map((x) => x.id));
-        } else {
+        if (val === '__none__') applyBatchChanges(items, [], MIAO_STYLES.map((x) => x.id));
+        else {
           const st = MIAO_STYLES[Number(val)];
           if (st) applyExclusiveOption(items, MIAO_STYLES, st, true);
         }
@@ -1938,7 +2231,6 @@ export function initPresetFloat() {
       });
     });
 
-    // Tab 2 & 3 通用搜索/分组/条目开关/预设切换
     const sInp = modalSr.querySelector('#pf-search');
     if (sInp) {
       sInp.addEventListener('input', () => {
@@ -1972,10 +2264,7 @@ export function initPresetFloat() {
       sw.addEventListener('click', (e) => {
         e.stopPropagation();
         const it = items.find((x) => x.id === sw.getAttribute('data-etog'));
-        if (it) {
-          setPromptItemEnabled(it, !it.enabled);
-          P.setTimeout(() => paintModal(), 60);
-        }
+        if (it) { setPromptItemEnabled(it, !it.enabled); P.setTimeout(() => paintModal(), 60); }
       });
     });
     modalSr.querySelectorAll('[data-pick-preset]').forEach((btn) => {
@@ -1986,14 +2275,14 @@ export function initPresetFloat() {
       });
     });
 
-    const swFab = modalSr.querySelector('#pf-sw-fab');
-    if (swFab) {
-      swFab.addEventListener('click', () => {
-        prefs.showFab = !prefs.showFab;
+    // 图标与外观绑定
+    modalSr.querySelectorAll('[data-fab-icon]').forEach((b) => {
+      b.addEventListener('click', () => {
+        prefs.fabIcon = b.getAttribute('data-fab-icon');
         savePrefs();
         paintModal();
       });
-    }
+    });
     modalSr.querySelectorAll('[data-fab-sz]').forEach((b) => {
       b.addEventListener('click', () => {
         prefs.fabSize = Number(b.getAttribute('data-fab-sz'));
@@ -2001,9 +2290,12 @@ export function initPresetFloat() {
         paintModal();
       });
     });
+    const swFab = modalSr.querySelector('#pf-sw-fab');
+    if (swFab) swFab.addEventListener('click', () => { prefs.showFab = !prefs.showFab; savePrefs(); paintModal(); });
+    const swBadge = modalSr.querySelector('#pf-sw-badge');
+    if (swBadge) swBadge.addEventListener('click', () => { prefs.fabShowBadge = !prefs.fabShowBadge; savePrefs(); paintModal(); });
   }
 
-  // 挂载扩展菜单快捷入口（即使隐藏了悬浮球也能随时呼出悬浮窗）
   function mountExtMenuEntry() {
     if (dead || D.getElementById('lens-preset-float-ext-btn')) return;
     const menu = D.querySelector('#extensionsMenu');
@@ -2026,21 +2318,35 @@ export function initPresetFloat() {
     menu.appendChild(item);
   }
 
-  const onResize = () => { if (!dead) syncFabAppearance(); };
+  const onViewport = () => {
+    if (dead) return;
+    fitModalViewport();
+    syncFabAppearance();
+  };
   const onKeyDown = (e) => { if (e.key === 'Escape' && winOpen) closeWindow(); };
-  P.addEventListener('resize', onResize);
+  P.addEventListener('resize', onViewport);
+  P.addEventListener('orientationchange', onViewport);
+  if (P.visualViewport) {
+    P.visualViewport.addEventListener('resize', onViewport);
+    P.visualViewport.addEventListener('scroll', onViewport);
+  }
   D.addEventListener('keydown', onKeyDown);
   const timerId = P.setInterval(() => {
-    if (dead) return;
+    if (dead || D.hidden) return;
     mountExtMenuEntry();
-    installFetchInterceptor();
-  }, 2200);
+    if (!preloaderGone) syncFabAppearance();
+  }, 4000);
 
   function destroy() {
     if (dead) return;
     dead = true;
     P.clearInterval(timerId);
-    P.removeEventListener('resize', onResize);
+    P.removeEventListener('resize', onViewport);
+    P.removeEventListener('orientationchange', onViewport);
+    if (P.visualViewport) {
+      P.visualViewport.removeEventListener('resize', onViewport);
+      P.visualViewport.removeEventListener('scroll', onViewport);
+    }
     D.removeEventListener('keydown', onKeyDown);
     uninstallFetchInterceptor();
     closeWindow();

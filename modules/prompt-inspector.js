@@ -353,15 +353,12 @@ export function initPromptInspector() {
 
   // Non-destructive fetch wrapper to capture exact request + full raw SSE/JSON response
   function installFetchHook() {
-    if (P.__lensFetchHooked) return;
-    origFetch = P.fetch.bind(P);
+    if (P.__lensFetchHooked || typeof P.fetch !== 'function') return;
+    origFetch = P.fetch;
     P.__lensFetchHooked = true;
-    P.fetch = async function lensWrappedFetch(input, init) {
-      const url = typeof input === 'string' ? input : (input && input.url) || '';
-      const isGenApi = /\/api\/backends\/(chat-completions|text-completions)\/generate/i.test(url) || /\/generate\b/i.test(url);
-
+    const handleGenFetch = async (url, input, init, rawArgs) => {
       let rec = null;
-      if (!dead && isGenApi && init && typeof init.body === 'string') {
+      if (!dead && init && typeof init.body === 'string') {
         try {
           const parsed = JSON.parse(init.body);
           if (Array.isArray(parsed.messages)) {
@@ -380,7 +377,7 @@ export function initPromptInspector() {
         } catch (_) {}
       }
 
-      const resp = await origFetch(input, init);
+      const resp = await origFetch.apply(P, rawArgs);
       if (!rec || !resp || typeof resp.clone !== 'function') return resp;
 
       // Tap cloned response asynchronously without slowing down ST streaming
@@ -431,6 +428,14 @@ export function initPromptInspector() {
       } catch (_) {}
 
       return resp;
+    };
+    P.fetch = function lensWrappedFetch(input, init) {
+      if (dead) return origFetch.apply(P, arguments);
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (!url || (!/\/api\/backends\/(chat-completions|text-completions)\/generate/i.test(url) && !/\/generate\b/i.test(url))) {
+        return origFetch.apply(P, arguments);
+      }
+      return handleGenFetch(url, input, init, arguments);
     };
   }
 

@@ -4379,14 +4379,14 @@ export function initCoreLens() {
     }
 
     const timerId = P.setInterval(() => {
-      if (dead) return;
+      if (dead || D.hidden) return;
       syncDrawerOverlayState();
       ensureApiRow();
       mountExtensionsMenu();
       syncCharacterUI(false);
       syncApiLabel(false);
       updateTopOffset();
-    }, 1400);
+    }, 4500);
 
     function destroy() {
       if (dead) return;

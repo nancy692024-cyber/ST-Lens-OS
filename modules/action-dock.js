@@ -349,10 +349,10 @@ export function initActionDock() {
     const observer = new P.MutationObserver(scheduleScan);
     const chatEl = D.getElementById('chat');
     if (chatEl) {
-      observer.observe(chatEl, { childList: true, subtree: true });
+      observer.observe(chatEl, { childList: true });
     }
 
-    const timerId = P.setInterval(scanAllMessages, 1500);
+    const timerId = P.setInterval(() => { if (!dead && !D.hidden) scanAllMessages(); }, 6000);
 
     function destroy() {
       if (dead) return;

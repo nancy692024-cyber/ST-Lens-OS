@@ -4052,11 +4052,11 @@ export function initControlCenter() {
     }
 
     const timerId = P.setInterval(() => {
-      if (dead) return;
+      if (dead || D.hidden) return;
       mountExtensionsMenu();
       syncTopbarBtnVisual();
       if (prefs.autoCollapseCot) applyAutoCollapseCot();
-    }, 1500);
+    }, 5000);
 
     function destroy() {
       if (dead) return;

@@ -6,7 +6,7 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.5.8';
+export const CURRENT_VERSION = '2.6.3';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
@@ -15,6 +15,55 @@ const STORAGE_KEY = 'lens_os_update_prefs_v4';
 const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却
 
 export const CHANGELOG = [
+  {
+    version: '2.6.3',
+    date: '2026-12-18',
+    title: '内置预设升级至「喵-v10-卡面驱动缝合版」 · 悬浮窗同步升级卡面驱动与 6 套场景快切',
+    items: [
+      '更新内置预设为「喵-v10-卡面驱动缝合版.json」（含卡面剧情驱动 4 选 1、正确读取用户输入与铁壁视角隔离、情之所至防无故发情、新增「半句情话」文风与 SPreset 正则绑定）。',
+      '悬浮猫爪「⚡ 快捷切换」同步升级：顶部新增「卡面驱动（4选1）」互斥快切（停驻当下 / 设定造戏 / 主线伏笔 / 矛盾挑事）；一键场景扩展至 6 套（日常默认 / 慢热拉扯 / 主线推进 / 矛盾挑事 / 亲密模式 / 省流快推）。',
+      '常用开关新增「🧊 情之所至」「🛡️ 铁壁隔离」，文风快切首项新增「半句情话」（共 15 款一键切换）。',
+    ],
+  },
+  {
+    version: '2.6.2',
+    date: '2026-12-18',
+    title: '全面深度加速酒馆启动与首页渲染 · 精简移除克克卡库联动',
+    items: [
+      '极速按需懒加载架构：工坊面板、新手指南（81KB）、智能导入（30KB）改为点开时再按需动态加载，更新检测延后至首屏空闲期，中控台与交互辅助错峰启动，首屏关键 JS 体积直降约 50%。',
+      '修复首页角色卡每次刷新都强制失效浏览器缓存并拉取 1~5MB 原图的瓶颈：列表改用酒馆缓存缩略图 + 异步解码 + content-visibility 离屏跳过渲染（点开详情仍展示高清原图），二次打开几乎瞬开。',
+      '全链路减负：提示词透视拦截器改为同步零开销直通非生成接口；楼层胶囊与首页移除 #chat 全局 subtree 监听（AI 吐字期间 0 触发）；全部后台定时器降频并在切后台时自动休眠。',
+      '按需精简移除「克克卡库联动」模块与入口，其余全部模块与功能 100% 完整保留。',
+    ],
+  },
+  {
+    version: '2.6.1',
+    date: '2026-12-18',
+    title: '默认悬浮图标切换为透明镂空猫爪（保留 8 款切换）',
+    items: [
+      '将默认透明无底悬浮图标设为「8·镂空猫爪」，升级后自动切换并保留所有原思考拦截与自定义方案设置，其余 7 款图标仍可在「✨ 图标与预设」中随时切换。',
+    ],
+  },
+  {
+    version: '2.6.0',
+    date: '2026-12-18',
+    title: '修复悬浮窗显示不全 · 一键切换第二人称 Airp / 第三人称小说 · 8 款透明无底独立悬浮图标',
+    items: [
+      '彻底修复移动端悬浮窗顶出屏幕上方显示不全的问题：改为 visualViewport 视口严格居中与实底背景，标题栏、页签与原生思考区完整呈现。',
+      '悬浮窗顶部新增「🎭 游玩视角一键切换」：一键切换「💬 第二人称 Airp（用你·不抢话·不扮演User）」与「📖 第三人称小说（用他/她·抢话承接·扮演User）」，自动互斥并高亮生效态。',
+      '悬浮球升级为「纯透明无背景独立图标」（去掉圆形底框与外框），内置极简星芒、线稿猫耳、新月星辉、轻盈蝶影、透镜棱晶、极简羽笔、星轨环、镂空猫爪 8 款透明图标，可在「✨ 图标与预设」页随时点选切换。',
+    ],
+  },
+  {
+    version: '2.5.9',
+    date: '2026-12-18',
+    title: '紧急修复 iOS / WebKit 下开启悬浮窗卡死「正在初始化」的问题',
+    items: [
+      '修复 modules/preset-float.js 在 ESM 严格模式下调用原生 fetch 未绑定宿主窗口导致 Safari/WebKit 报 Illegal invocation、酒馆卡在初始化界面的致命 Bug。',
+      '非聊天类 API 请求改为零开销同步直通，并移除定时器重复包裹 fetch（彻底兼容与双马尾插件同时运行不冲突）。',
+      '加载动画（preloader）期间自动隐藏悬浮球，进入主界面后再优雅浮现。',
+    ],
+  },
   {
     version: '2.5.8',
     date: '2026-12-18',
@@ -447,7 +496,7 @@ export function initUpdateChecker() {
           prefs.notifiedUpdateKey = updKey;
           savePrefs();
           const msg = hasVersionUpdate()
-            ? `发现透镜新版本 v${prefs.latestVersion}！点击首页横幅或工坊 07 一键更新`
+            ? `发现透镜新版本 v${prefs.latestVersion}！点击首页横幅或工坊 06 一键更新`
             : `检测到透镜仓库有文件更新${prefs.remoteCommitMsg ? '（' + prefs.remoteCommitMsg + '）' : ''}，可一键更新`;
           notify(msg, 'success', '透镜更新提醒');
         }
@@ -797,7 +846,7 @@ export function initUpdateChecker() {
     if (prefs.autoCheck && Date.now() - (prefs.lastCheckedAt || 0) > CHECK_COOLDOWN_MS) {
       checkForUpdates(false);
     }
-  }, 2500);
+  }, 3500);
 
   // 切回酒馆页面时若超过冷却时间，静默检测是否有新文件提交
   D.addEventListener('visibilitychange', () => {
@@ -807,9 +856,10 @@ export function initUpdateChecker() {
   });
 
   P.setInterval(() => {
+    if (D.hidden) return;
     syncHomeBanner();
     syncExtDrawerBadge();
-  }, 2500);
+  }, 8000);
 
   return {
     checkForUpdates,

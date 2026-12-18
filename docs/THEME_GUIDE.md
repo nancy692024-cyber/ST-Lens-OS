@@ -64,7 +64,7 @@
 ### 1. 首页角色卡中心（宿主 DOM）
 | 选择器 | 作用说明 |
 |---|---|
-| `#lens-home-head` | 首页顶部品牌与「卡库 / ✦ 工坊」按钮行 |
+| `#lens-home-head` | 首页顶部品牌与「✦ 工坊」按钮行 |
 | `#lens-home-tabs` / `.lens-htab` / `.lens-htab.active` | 首页四等分导航栏（角色卡 / 最近会话 / 收藏对话 / 收藏角色） |
 | `.lens-chars-search-box` | 角色卡搜索框容器 |
 | `.lens-mode-seg` / `.lens-mode-btn.active` | 「全部角色 / 按作者」分段切换胶囊 |

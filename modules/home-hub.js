@@ -267,7 +267,7 @@ export function initHomeHub() {
   let sortMenuOpen = false;
   let charPage = 1;
   let lastCharsSig = '';
-  let avatarCacheVer = Date.now();
+  let avatarCacheVer = 0;
   const preferredRealAvatarByFp = new Map();
   const placeholderAvatarSet = new Set();
   let favSearch = '';
@@ -387,7 +387,7 @@ export function initHomeHub() {
       const summary = cleanSummaryText(notes || desc || firstMes) || '点击查看角色详情与开场白';
       const addedAt = Number(ch.date_added || ch.create_date || 0) || i;
       const editedAt = Number(ch.date_last_edit || ch.date_last_chat || 0) || 0;
-      const verTag = `${editedAt || addedAt || 0}_${avatarCacheVer}`;
+      const verTag = avatarCacheVer ? `${editedAt || addedAt || 0}_${avatarCacheVer}` : (editedAt || addedAt ? String(editedAt || addedAt) : '');
       const inDom = !hasDomIndex || domChidSet.has(i);
       const isDefaultAv = /(?:^|\/)(?:ai4|default-user|unknown|placeholder)\.(?:png|webp|jpg)$/i.test(ch.avatar);
 
@@ -794,7 +794,7 @@ export function initHomeHub() {
         <div class="veil" data-close="1">
           <div class="card" role="dialog" aria-label="${escHtml(card.name)}">
             <div class="hero">
-              <img src="${escHtml(card.fullUrl)}" data-fb="${escHtml(card.thumbUrl)}" alt="">
+              <img src="${escHtml(card.fullUrl)}" data-fb="${escHtml(card.thumbUrl)}" alt="" decoding="async">
               <div class="hero-scrim">
                 <div class="title">${escHtml(card.name)}</div>
                 <div class="author">@${escHtml(card.creator)}</div>
@@ -1145,7 +1145,7 @@ export function initHomeHub() {
         const gridHtml = shownCards.length
           ? `<div class="lens-card-grid ${plazaPrefs.cols > 0 || plazaPrefs.gap !== 10 ? 'lens-custom-grid' : ''}" data-cols="${effCols}" style="${gridStyle}">${shownCards.map((c) => `
               <article class="lens-char-card" data-open-detail="${escHtml(c.avatar)}">
-                <img class="lens-char-pic" src="${escHtml(c.fullUrl)}" data-fb="${escHtml(c.thumbUrl)}" data-av="${escHtml(c.avatar)}" data-fp="${escHtml(c.contentFp)}" data-has-dups="${c.dupAvatars && c.dupAvatars.length ? '1' : '0'}" alt="${escHtml(c.name)}" loading="lazy">
+                <img class="lens-char-pic" src="${escHtml(c.thumbUrl)}" data-fb="${escHtml(c.fullUrl)}" data-av="${escHtml(c.avatar)}" data-fp="${escHtml(c.contentFp)}" data-has-dups="${c.dupAvatars && c.dupAvatars.length ? '1' : '0'}" alt="${escHtml(c.name)}" loading="lazy" decoding="async">
                 ${plazaPrefs.showCreator ? `<div class="lens-char-creator">@${escHtml(c.creator)}</div>` : ''}
                 <button type="button" class="lens-char-star ${c.starred ? 'on' : ''}" data-star-av="${escHtml(c.avatar)}" aria-label="收藏">${c.starred ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}</button>
                 <div class="lens-char-scrim">
@@ -1154,7 +1154,7 @@ export function initHomeHub() {
                 </div>
               </article>
             `).join('')}</div>`
-          : `<div class="lens-fav-empty">没有符合条件的角色卡<small>点右上角「+ 导入」或「卡库」即可快速导入新角色卡</small></div>`;
+          : `<div class="lens-fav-empty">没有符合条件的角色卡<small>点右上角「+ 导入」即可快速导入新角色卡</small></div>`;
 
         const pagerHtml = (usePaging && totalPages > 1) ? `
           <div class="lens-pager">
@@ -1486,12 +1486,10 @@ export function initHomeHub() {
           <span class="lens-home-ver" id="lens-home-ver"></span>
         </div>
         <div class="lens-home-head-acts">
-          <button type="button" class="lens-head-pill" id="lens-open-kaku-btn">卡库</button>
           <button type="button" class="lens-head-pill accent" id="lens-open-ws-btn">✦ 工坊</button>
         </div>
       `;
       recentList.parentElement.insertBefore(head, recentList);
-      head.querySelector('#lens-open-kaku-btn').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openWorkshop('kaku'); });
       head.querySelector('#lens-open-ws-btn').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openWorkshop('home'); });
     }
     const verEl = head.querySelector('#lens-home-ver');
@@ -1603,7 +1601,8 @@ export function initHomeHub() {
     const cls = typeof node.className === 'string' ? node.className : '';
     return /\blens-/.test(cls);
   };
-  const observer = new P.MutationObserver((recs) => {
+  let observedWp = null;
+  const wpObserver = new P.MutationObserver((recs) => {
     if (dead) return;
     for (const r of recs) {
       const t = r.target;
@@ -1614,8 +1613,29 @@ export function initHomeHub() {
       break;
     }
   });
+  const syncWpObserver = () => {
+    const wp = D.querySelector('#chat > .welcomePanel');
+    if (wp === observedWp) return;
+    try { wpObserver.disconnect(); } catch (_) {}
+    observedWp = wp || null;
+    if (observedWp) wpObserver.observe(observedWp, { childList: true, subtree: true });
+  };
+  const observer = new P.MutationObserver((recs) => {
+    if (dead) return;
+    for (const r of recs) {
+      const changed = [...(r.addedNodes || []), ...(r.removedNodes || [])];
+      const touchedWelcome = changed.some((n) => n && n.nodeType === 1 && n.classList && n.classList.contains('welcomePanel'));
+      if (touchedWelcome || D.querySelector('#chat > .welcomePanel')) {
+        syncWpObserver();
+        scheduleSync();
+        break;
+      }
+    }
+  });
   const chatEl = D.getElementById('chat');
-  if (chatEl) observer.observe(chatEl, { childList: true, subtree: true });
+  // 仅监听 #chat 直接子节点（绝不使用 subtree:true），聊天流式吐字期间 0 触发
+  if (chatEl) observer.observe(chatEl, { childList: true });
+  syncWpObserver();
 
   const ctx = getSTContext();
   const boundEvents = [];
@@ -1658,18 +1678,19 @@ export function initHomeHub() {
   });
 
   const timerId = P.setInterval(() => {
-    if (dead) return;
+    if (dead || D.hidden) return;
     mountExtensionsBookmarkBtn();
+    syncWpObserver();
     const wp = D.querySelector('#chat > .welcomePanel');
     if (wp && !wp.querySelector('#lens-home-tabs')) renderHomeHub();
-  }, 1600);
+  }, 5000);
 
   function destroy() {
     if (dead) return;
     dead = true;
     P.clearInterval(timerId);
     if (obsTimer) P.clearTimeout(obsTimer);
-    try { observer.disconnect(); } catch (_) {}
+    try { observer.disconnect(); wpObserver.disconnect(); } catch (_) {}
     closeModal();
     cleanupFns.forEach((fn) => { try { fn(); } catch (_) {} });
     if (ctx && ctx.eventSource) {
