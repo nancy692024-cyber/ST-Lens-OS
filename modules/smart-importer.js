@@ -442,12 +442,127 @@ export async function executeImportItem(item, { applyNow = true } = {}) {
   throw new Error('该文件类型暂不支持自动写入酒馆');
 }
 
+
+export const BUILTIN_PRESETS = [
+  {
+    id: 'builtin_maocat',
+    presetName: '某猫预设（原味直导版）',
+    file: '某猫预设_原味直导版.json',
+    badge: '原味轻盈',
+    color: '#fbbf24',
+    desc: '保留经典网页端原味叙事节奏与 8 大分组结构，防抢话与有限视角严格，直接支持 $指令 场外控制，省 Token 开箱即用。',
+    tip: '适合喜欢清爽简洁、原汁原味叙事手感的玩家。',
+  },
+  {
+    id: 'builtin_miao_v10',
+    presetName: '喵-v10（自改进阶版）',
+    file: '喵-v10.json',
+    badge: '自改全能',
+    color: '#c084fc',
+    desc: '整合小说流转述与双边对手戏引擎、15 套可选文风库、4C/太子/Neon 多模型专治肘击、亲密控速与 30+ 趣味附栏/番外小剧场（内含 49 条配套正则绑定）。',
+    tip: '适合想自由切换文风、玩附栏/状态栏/小剧场与按模型微调的玩家（搭配 SPreset 可自动启用绑定正则）。',
+  },
+];
+
+export async function installBuiltinPreset(presetId, { applyNow = true } = {}) {
+  const P = getHostWindow();
+  const meta = BUILTIN_PRESETS.find((x) => x.id === presetId);
+  if (!meta) throw new Error('未找到对应的内置预设');
+  const url = new URL('../presets/' + encodeURIComponent(meta.file), import.meta.url).href;
+  const resp = await P.fetch(url, { cache: 'no-store' });
+  if (!resp.ok) throw new Error(`读取插件内置预设失败 (HTTP ${resp.status})，请确认已上传 presets/ 文件夹`);
+  const data = await resp.json();
+  return await executeImportItem({
+    kind: 'preset',
+    title: meta.presetName,
+    filename: meta.file,
+    data,
+  }, { applyNow });
+}
+
+export async function downloadBuiltinPreset(presetId) {
+  const P = getHostWindow();
+  const D = P.document;
+  const meta = BUILTIN_PRESETS.find((x) => x.id === presetId);
+  if (!meta) return;
+  try {
+    const url = new URL('../presets/' + encodeURIComponent(meta.file), import.meta.url).href;
+    const resp = await P.fetch(url, { cache: 'no-store' });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const text = await resp.text();
+    const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+    const blobUrl = URL.createObjectURL(blob);
+    const a = D.createElement('a');
+    a.href = blobUrl;
+    a.download = meta.file;
+    D.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    notify(`已下载 ${meta.file}`, 'success');
+  } catch (err) {
+    notify('下载失败：' + (err && err.message ? err.message : String(err)), 'error');
+  }
+}
+
 export function initSmartImporter() {
   let queue = [];
 
   function renderPanel(container) {
+    const P = getHostWindow();
+    const D = P.document;
+    let busyPresetId = '';
+
+    const getInstalledPresetNames = () => {
+      const sel = D.getElementById('settings_preset_openai');
+      if (!sel || !sel.options) return { names: new Set(), current: '' };
+      const names = new Set();
+      for (const o of sel.options) {
+        names.add((o.textContent || '').trim());
+        names.add((o.value || '').trim());
+      }
+      const curOpt = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+      const current = curOpt ? (curOpt.textContent || curOpt.value || '').trim() : '';
+      return { names, current };
+    };
+
     const paint = () => {
       const readyItems = queue.filter((x) => x.status === 'ready');
+      const { names: installedNames, current: curPreset } = getInstalledPresetNames();
+      const builtinHtml = `
+        <div class="ws-sec-head" style="margin-top:4px;">
+          <span>🎁 内置可选对话预设（按需自选安装）</span>
+          <span class="ws-sub">一键导入到酒馆</span>
+        </div>
+        <div class="ws-stack">
+          ${BUILTIN_PRESETS.map((bp) => {
+            const isActive = curPreset === bp.presetName;
+            const isInstalled = installedNames.has(bp.presetName);
+            const isBusy = busyPresetId === bp.id;
+            return `
+              <div class="ws-card">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                    <span class="ws-badge" style="border-color:${bp.color}66;color:${bp.color};background:${bp.color}1a;">${escHtml(bp.badge)}</span>
+                    <span style="font-size:13.5px;font-weight:700;color:#fff;">${escHtml(bp.presetName)}</span>
+                  </div>
+                  ${isActive
+                    ? '<span class="ws-badge" style="color:#86efac;border-color:rgba(134,239,172,0.45);background:rgba(34,197,94,0.16);">✓ 当前使用中</span>'
+                    : (isInstalled ? '<span class="ws-sub" style="color:#c4b0ff;">已导入库中</span>' : '<span class="ws-sub">未安装</span>')}
+                </div>
+                <div style="font-size:12px;color:var(--lens-muted);line-height:1.55;">${escHtml(bp.desc)}</div>
+                <div style="font-size:11px;color:var(--lens-dim);margin-top:4px;">💡 ${escHtml(bp.tip)}</div>
+                <div class="ws-row-gap" style="margin-top:10px;">
+                  <button type="button" class="ws-btn primary" data-bp-apply="${bp.id}" style="flex:1;" ${isBusy ? 'disabled' : ''}>${isBusy ? '导入中…' : (isInstalled ? '覆盖并立即应用' : '一键导入并应用')}</button>
+                  <button type="button" class="ws-btn" data-bp-save="${bp.id}" style="flex:0 0 auto;" ${isBusy ? 'disabled' : ''}>仅导入</button>
+                  <button type="button" class="ws-btn" data-bp-dl="${bp.id}" style="flex:0 0 auto;" title="下载到本地">⬇</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
       container.innerHTML = `
         <div class="ws-dropzone" id="si-drop">
           <div style="font-size:26px;margin-bottom:6px;">📥</div>
@@ -497,6 +612,7 @@ export function initSmartImporter() {
             </div>
           </div>
         `}
+        ${builtinHtml}
       `;
 
       const drop = container.querySelector('#si-drop');
@@ -544,9 +660,27 @@ export function initSmartImporter() {
           }
         });
       }
+
+      const handleBuiltin = async (pid, applyNow) => {
+        if (busyPresetId) return;
+        busyPresetId = pid;
+        paint();
+        try {
+          const msg = await installBuiltinPreset(pid, { applyNow });
+          notify(msg, 'success');
+        } catch (err) {
+          notify('安装内置预设失败：' + (err && err.message ? err.message : String(err)), 'error');
+        } finally {
+          busyPresetId = '';
+          paint();
+        }
+      };
+      container.querySelectorAll('[data-bp-apply]').forEach((b) => b.addEventListener('click', () => handleBuiltin(b.getAttribute('data-bp-apply'), true)));
+      container.querySelectorAll('[data-bp-save]').forEach((b) => b.addEventListener('click', () => handleBuiltin(b.getAttribute('data-bp-save'), false)));
+      container.querySelectorAll('[data-bp-dl]').forEach((b) => b.addEventListener('click', () => downloadBuiltinPreset(b.getAttribute('data-bp-dl'))));
     };
     paint();
   }
 
-  return { renderPanel, analyzeDroppedFiles, executeImportItem };
+  return { renderPanel, analyzeDroppedFiles, executeImportItem, installBuiltinPreset, BUILTIN_PRESETS };
 }

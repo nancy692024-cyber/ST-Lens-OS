@@ -299,9 +299,9 @@ const WORKSHOP_CSS = `
 
 const PAGE_META = {
   home: { title: '✦ 透镜工坊 (Lens OS)', sub: '独立前端工具箱 · 100% 保留 ☰ 原版中控台' },
-  guide: { title: '01 · 新手 & Mufy 上手指南', sub: 'Mufy 1 对 1 对照 · 8 课教程 · 3 步自检 · 黑话词典' },
+  guide: { title: '01 · 新手 & 平台迁移指南', sub: '网页端 1 对 1 对照 · 写卡/世界书教程 · 报错与 Termux · 词典' },
   inspector: { title: '02 · 提示词透视 & AI 原始回复', sub: '关键词搜索、来源插件归属、原生思维链与全量 Token' },
-  importer: { title: '03 · 便捷智能导入', sub: '自动识别 PNG / JSON / ZIP 类型并选择是否立即应用' },
+  importer: { title: '03 · 智能导入 & 内置预设', sub: '文件指纹识别导入 + 自选安装某猫原味 / 喵-v10 预设' },
   kaku: { title: '04 · 克克卡库 v4.1.6 联动', sub: '链接互通直推 / 备份导出包解析 / WebDAV 云同步' },
   menus: { title: '05 · 酒馆菜单自选', sub: '自由显示、隐藏或置顶 ≡ 与 🪄 菜单项' },
   theme: { title: '06 · 插件美化 & AI 开发文档', sub: '5 套内置皮肤、自定义 CSS 注入与 THEME_GUIDE.md' },
@@ -367,13 +367,13 @@ export function initWorkshop(modules) {
     const body = shadow.querySelector('#ws-body');
     if (currentPage === 'home') {
       const turnCnt = modules.promptInspector ? modules.promptInspector.getHistory().length : 0;
-      const updSt = modules.updateChecker ? modules.updateChecker.getState() : { currentVersion: '2.4.0', hasUpdate: false, latestVersion: '' };
+      const updSt = modules.updateChecker ? modules.updateChecker.getState() : { currentVersion: '2.5.0', hasUpdate: false, latestVersion: '' };
       body.innerHTML = `
         <div class="ws-grid">
           <button type="button" class="ws-tile wide" data-go="guide" style="background:linear-gradient(105deg,var(--acc-soft),var(--card));border-color:rgba(183,158,255,0.4);">
             <div>
-              <div class="ws-tile-name">📖 01 · 新手 & Mufy 玩家上手指南</div>
-              <div class="ws-tile-desc" style="margin-top:3px;">专属 Mufy → 酒馆 1 对 1 对照表 + 3 步上车自检 + 8 课保姆教程</div>
+              <div class="ws-tile-name">📖 01 · 新手 & 网页端迁移保姆指南</div>
+              <div class="ws-tile-desc" style="margin-top:3px;">网页端/某猫对照表 · $指令/写卡/世界书教程 · 常见报错与 Termux 后台</div>
             </div>
             <span style="font-size:18px;color:var(--acc-hi);">›</span>
           </button>
@@ -386,8 +386,8 @@ export function initWorkshop(modules) {
 
           <button type="button" class="ws-tile" data-go="importer">
             <div class="ws-tile-ico">📥</div>
-            <div class="ws-tile-name">03 · 便捷智能导入</div>
-            <div class="ws-tile-desc">自动识别角色卡、世界书、预设、正则、主题与 ZIP，自选是否立即应用</div>
+            <div class="ws-tile-name">03 · 智能导入 & 预设</div>
+            <div class="ws-tile-desc">识别 PNG/JSON/ZIP 自动导入，内置可选「某猫原味」「喵-v10」预设</div>
           </button>
 
           <button type="button" class="ws-tile" data-go="kaku">
