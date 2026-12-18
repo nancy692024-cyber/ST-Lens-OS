@@ -1145,7 +1145,7 @@ export function initHomeHub() {
         const gridHtml = shownCards.length
           ? `<div class="lens-card-grid ${plazaPrefs.cols > 0 || plazaPrefs.gap !== 10 ? 'lens-custom-grid' : ''}" data-cols="${effCols}" style="${gridStyle}">${shownCards.map((c) => `
               <article class="lens-char-card" data-open-detail="${escHtml(c.avatar)}">
-                <img class="lens-char-pic" src="${escHtml(c.thumbUrl)}" data-fb="${escHtml(c.fullUrl)}" data-av="${escHtml(c.avatar)}" data-fp="${escHtml(c.contentFp)}" data-has-dups="${c.dupAvatars && c.dupAvatars.length ? '1' : '0'}" alt="${escHtml(c.name)}" loading="lazy" decoding="async">
+                <img class="lens-char-pic" src="${escHtml(c.fullUrl)}" data-fb="${escHtml(c.thumbUrl)}" data-av="${escHtml(c.avatar)}" data-fp="${escHtml(c.contentFp)}" data-has-dups="${c.dupAvatars && c.dupAvatars.length ? '1' : '0'}" alt="${escHtml(c.name)}" loading="lazy" decoding="async">
                 ${plazaPrefs.showCreator ? `<div class="lens-char-creator">@${escHtml(c.creator)}</div>` : ''}
                 <button type="button" class="lens-char-star ${c.starred ? 'on' : ''}" data-star-av="${escHtml(c.avatar)}" aria-label="收藏">${c.starred ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}</button>
                 <div class="lens-char-scrim">

@@ -98,6 +98,39 @@ export function initAssetManager() {
   let scanMatchResults = null;   // cached result of smart match
   let orphanScanDone = false;
   let busyMsg = '';
+  const deletedWorldsSession = new Set();
+  const deletedPresetsSession = new Set();
+  let stWorldInfoModPromise = null;
+
+  function getSTWorldInfoModule() {
+    if (!stWorldInfoModPromise) {
+      stWorldInfoModPromise = (async () => {
+        try {
+          const url = new URL('/scripts/world-info.js', P.location.origin).href;
+          return await import(url);
+        } catch (_) {
+          return null;
+        }
+      })();
+    }
+    return stWorldInfoModPromise;
+  }
+
+  function detectActivePresetApiId() {
+    if (D.getElementById('settings_preset_openai')) return 'openai';
+    if (D.getElementById('settings_preset_textgenerationwebui')) return 'textgenerationwebui';
+    if (D.getElementById('settings_preset_novel')) return 'novel';
+    if (D.getElementById('settings_preset_kobold')) return 'kobold';
+    return 'openai';
+  }
+
+  function refreshSelect2(el) {
+    if (!el) return;
+    const jq = P.$ || P.jQuery;
+    if (jq) {
+      try { jq(el).trigger('change.select2'); } catch (_) {}
+    }
+  }
 
   function persist() {
     saveAssetBindings(P, store);
@@ -117,11 +150,12 @@ export function initAssetManager() {
     const seen = new Set();
     const out = [];
     Array.from(sel.options).forEach((o) => {
-      const name = (o.textContent || '').trim() || o.value;
-      if (!name || seen.has(name)) return;
-      seen.add(name);
+      const rawName = String(o.textContent || o.value || '');
+      const name = rawName.trim();
+      if (!name || seen.has(rawName) || deletedPresetsSession.has(rawName) || deletedPresetsSession.has(name)) return;
+      seen.add(rawName);
       out.push({
-        name,
+        name: rawName,
         value: o.value,
         active: sel.value === o.value,
       });
@@ -132,34 +166,52 @@ export function initAssetManager() {
   function listWorlds() {
     const seen = new Set();
     const out = [];
-    const sel = D.getElementById('world_info');
     const globalSelected = new Set();
+    const ctx = getSTContext();
+
+    const addWorld = (raw, isSelected = false) => {
+      const s = String(raw ?? '');
+      const trimmed = s.trim();
+      if (!trimmed || trimmed === 'None' || trimmed === '--- 选择以编辑 ---' || /^---\s*.*\s*---$/.test(trimmed)) return;
+      if (deletedWorldsSession.has(s) || deletedWorldsSession.has(trimmed)) return;
+      if (isSelected) { globalSelected.add(s); globalSelected.add(trimmed); }
+      if (!seen.has(s)) {
+        seen.add(s);
+        out.push(s);
+      }
+    };
+
+    // 优先从酒馆真实内存 world_names 读取精确原名（不丢失文件名首尾空格）
+    if (ctx && Array.isArray(ctx.world_names)) {
+      ctx.world_names.forEach((n) => addWorld(n, false));
+    }
+    if (Array.isArray(P.world_names)) {
+      P.world_names.forEach((n) => addWorld(n, false));
+    }
+
+    const sel = D.getElementById('world_info');
     if (sel && sel.options) {
       Array.from(sel.options).forEach((o) => {
-        const name = (o.textContent || '').trim() || o.value;
-        if (!name || name === 'None') return;
-        if (o.selected) globalSelected.add(name);
-        if (!seen.has(name)) {
-          seen.add(name);
-          out.push(name);
-        }
+        const txt = String(o.textContent || '');
+        if (!txt.trim()) return;
+        addWorld(txt, Boolean(o.selected));
       });
     }
-    const ctx = getSTContext();
-    if (Array.isArray(P.world_names)) {
-      P.world_names.forEach((n) => {
-        const name = String(n || '').trim();
-        if (name && !seen.has(name)) { seen.add(name); out.push(name); }
-      });
-    }
-    if (ctx && Array.isArray(ctx.world_names)) {
-      ctx.world_names.forEach((n) => {
-        const name = String(n || '').trim();
-        if (name && !seen.has(name)) { seen.add(name); out.push(name); }
+    const edSel = D.getElementById('world_editor_select');
+    if (edSel && edSel.options) {
+      Array.from(edSel.options).forEach((o) => {
+        if (!o.value && o.value !== '0') return;
+        const txt = String(o.textContent || '');
+        if (!txt.trim()) return;
+        addWorld(txt, false);
       });
     }
     if (ctx && ctx.worldInfo && Array.isArray(ctx.worldInfo.selected)) {
-      ctx.worldInfo.selected.forEach((n) => globalSelected.add(String(n)));
+      ctx.worldInfo.selected.forEach((n) => {
+        const s = String(n ?? '');
+        globalSelected.add(s);
+        globalSelected.add(s.trim());
+      });
     }
     return { names: out.sort((a, b) => a.localeCompare(b, 'zh-Hans-CN')), globalSelected };
   }
@@ -337,70 +389,173 @@ export function initAssetManager() {
   }
 
   async function deletePresetByName(presetName) {
-    const ctx = getSTContext();
-    try {
-      if (ctx && typeof ctx.getPresetManager === 'function') {
-        const pm = ctx.getPresetManager('openai');
-        if (pm && typeof pm.deletePreset === 'function') {
-          await pm.deletePreset(presetName);
-          return true;
-        }
-      }
-    } catch (_) {}
+    const apiId = detectActivePresetApiId();
+    const hdrs = getRequestHeaders();
+    const tryNames = presetName !== presetName.trim() ? [presetName, presetName.trim()] : [presetName];
+    let ok = false;
+    let lastErr = '';
 
-    const resp = await P.fetch('/api/presets/delete', {
-      method: 'POST',
-      headers: getRequestHeaders(),
-      body: JSON.stringify({ name: presetName, apiId: 'openai' }),
-    });
-    if (!resp.ok) {
+    // 直接请求后端 /api/presets/delete（避免部分 ST 版本 PresetManager.deletePreset 忽略参数或静默返回 false）
+    for (const nm of tryNames) {
+      const resp = await P.fetch('/api/presets/delete', {
+        method: 'POST',
+        headers: hdrs,
+        body: JSON.stringify({ name: nm, apiId }),
+      });
+      if (resp.ok) {
+        ok = true;
+        break;
+      }
       const t = await resp.text().catch(() => '');
-      throw new Error(`删除预设「${presetName}」失败 (HTTP ${resp.status}) ${t.slice(0, 80)}`);
+      lastErr = `HTTP ${resp.status} ${t.slice(0, 80)}`;
     }
-    // 同步移除原生下拉选项
+    if (!ok) {
+      throw new Error(`删除预设「${presetName}」失败 (${lastErr})`);
+    }
+
+    deletedPresetsSession.add(presetName);
+    deletedPresetsSession.add(presetName.trim());
+
+    // 同步移除原生下拉选项并刷新 PresetManager / Select2
     const sel = getPresetSelect();
     if (sel && sel.options) {
       Array.from(sel.options).forEach((o) => {
-        if ((o.textContent || '').trim() === presetName || o.value === presetName) o.remove();
+        const txt = String(o.textContent || '');
+        if (txt === presetName || txt.trim() === presetName.trim() || o.value === presetName) o.remove();
       });
+      refreshSelect2(sel);
     }
+    const ctx = getSTContext();
+    try {
+      if (ctx && typeof ctx.getPresetManager === 'function') {
+        const pm = ctx.getPresetManager(apiId);
+        if (pm && typeof pm.updateList === 'function') await pm.updateList();
+      }
+    } catch (_) {}
     return true;
   }
 
-  async function deleteWorldByName(worldName) {
-    const resp = await P.fetch('/api/worldinfo/delete', {
-      method: 'POST',
-      headers: getRequestHeaders(),
-      body: JSON.stringify({ name: worldName }),
+  async function syncNativeWorldInfoUI(deletedNames = []) {
+    const delSet = new Set();
+    deletedNames.forEach((n) => { delSet.add(String(n)); delSet.add(String(n).trim()); });
+    const ctx = getSTContext();
+
+    // 1. 立即同步移除内存数组（ctx.world_names & P.world_names）
+    [ctx && ctx.world_names, P.world_names].forEach((arr) => {
+      if (!Array.isArray(arr)) return;
+      for (let i = arr.length - 1; i >= 0; i--) {
+        const v = String(arr[i] ?? '');
+        if (delSet.has(v) || delSet.has(v.trim())) arr.splice(i, 1);
+      }
     });
-    if (!resp.ok) {
-      const t = await resp.text().catch(() => '');
-      throw new Error(`删除世界书「${worldName}」失败 (HTTP ${resp.status}) ${t.slice(0, 80)}`);
+
+    // 2. 如果被删世界书曾处于全局启用，同步移除并保存设置
+    if (ctx && ctx.worldInfo && Array.isArray(ctx.worldInfo.selected)) {
+      let dirty = false;
+      for (let i = ctx.worldInfo.selected.length - 1; i >= 0; i--) {
+        const v = String(ctx.worldInfo.selected[i] ?? '');
+        if (delSet.has(v) || delSet.has(v.trim())) {
+          ctx.worldInfo.selected.splice(i, 1);
+          dirty = true;
+        }
+      }
+      if (dirty && typeof ctx.saveSettingsDebounced === 'function') ctx.saveSettingsDebounced();
     }
-    const sel = D.getElementById('world_info');
-    if (sel && sel.options) {
+
+    // 3. 同步移除 #world_info（全局下拉）与 #world_editor_select（--- 选择以编辑 --- 下拉）并刷新 Select2
+    ['world_info', 'world_editor_select'].forEach((selId) => {
+      const sel = D.getElementById(selId);
+      if (!sel || !sel.options) return;
+      let removedSelected = false;
       Array.from(sel.options).forEach((o) => {
-        if ((o.textContent || '').trim() === worldName || o.value === worldName) o.remove();
+        const txt = String(o.textContent || '');
+        if (delSet.has(txt) || delSet.has(txt.trim())) {
+          if (o.selected) removedSelected = true;
+          o.remove();
+        }
       });
-    }
-    if (Array.isArray(P.world_names)) {
-      const idx = P.world_names.indexOf(worldName);
-      if (idx >= 0) P.world_names.splice(idx, 1);
-    }
+      if (selId === 'world_editor_select' && removedSelected) {
+        sel.selectedIndex = 0;
+      }
+      refreshSelect2(sel);
+    });
+
+    // 4. 调用酒馆原生 world-info.js 的 updateWorldInfoList() 彻底与磁盘重同步
+    try {
+      const wiMod = await getSTWorldInfoModule();
+      if (wiMod && typeof wiMod.updateWorldInfoList === 'function') {
+        await wiMod.updateWorldInfoList();
+        return;
+      }
+    } catch (_) {}
     if (typeof P.updateWorldInfoList === 'function') {
       try { await P.updateWorldInfoList(); } catch (_) {}
+    } else if (ctx && typeof ctx.updateWorldInfoList === 'function') {
+      try { await ctx.updateWorldInfoList(); } catch (_) {}
     }
+  }
+
+  async function deleteWorldByName(worldName, { skipUiRefresh = false } = {}) {
+    const hdrs = getRequestHeaders();
+    const tryNames = worldName !== worldName.trim() ? [worldName, worldName.trim()] : [worldName];
+    let deletedOk = false;
+    let lastErr = '';
+
+    // 方式 1：优先调用酒馆原生 /scripts/world-info.js 的 deleteWorldInfo（自动处理后端删除与内部状态）
+    try {
+      const wiMod = await getSTWorldInfoModule();
+      if (wiMod && typeof wiMod.deleteWorldInfo === 'function') {
+        for (const nm of tryNames) {
+          const res = await wiMod.deleteWorldInfo(nm);
+          if (res === true) {
+            deletedOk = true;
+            break;
+          }
+        }
+      }
+    } catch (e) {
+      lastErr = e && e.message ? e.message : String(e);
+    }
+
+    // 方式 2：直接调用后端 /api/worldinfo/delete 兜底，并严格检查 HTTP 响应
+    if (!deletedOk) {
+      for (const nm of tryNames) {
+        const resp = await P.fetch('/api/worldinfo/delete', {
+          method: 'POST',
+          headers: hdrs,
+          body: JSON.stringify({ name: nm }),
+        });
+        if (resp.ok) {
+          deletedOk = true;
+          break;
+        }
+        const t = await resp.text().catch(() => '');
+        lastErr = `HTTP ${resp.status} ${t.slice(0, 100)}`;
+      }
+    }
+
+    if (!deletedOk) {
+      throw new Error(`删除世界书「${worldName}」失败 (${lastErr || '后端拒绝或文件不存在'})`);
+    }
+
+    deletedWorldsSession.add(worldName);
+    deletedWorldsSession.add(worldName.trim());
+
     // 清理本地绑定残余
     Object.keys(store.charWorlds).forEach((av) => {
       if (Array.isArray(store.charWorlds[av])) {
-        store.charWorlds[av] = store.charWorlds[av].filter((w) => w !== worldName);
+        store.charWorlds[av] = store.charWorlds[av].filter((w) => w !== worldName && w.trim() !== worldName.trim());
       }
     });
     persist();
+
+    if (!skipUiRefresh) {
+      await syncNativeWorldInfoUI([worldName]);
+    }
     return true;
   }
 
-  function deleteRegexScriptsByIds(idList) {
+  async function deleteRegexScriptsByIds(idList) {
     const ctx = getSTContext();
     if (!ctx || !ctx.extensionSettings || !Array.isArray(ctx.extensionSettings.regex)) return 0;
     const delSet = new Set(idList || []);
@@ -409,8 +564,11 @@ export function initAssetManager() {
     ctx.extensionSettings.regex = ctx.extensionSettings.regex.filter((x) => !x || !delSet.has(x.id));
     const removed = before - ctx.extensionSettings.regex.length;
     if (removed > 0) {
+      // 立即落盘保存，防止防抖未完成前刷新导致复原
+      if (typeof ctx.saveSettings === 'function') {
+        try { await ctx.saveSettings(); } catch (_) {}
+      }
       if (typeof ctx.saveSettingsDebounced === 'function') ctx.saveSettingsDebounced();
-      // 同步清理绑定表里的过期 ID
       Object.keys(store.presetRegex).forEach((k) => {
         store.presetRegex[k] = (store.presetRegex[k] || []).filter((id) => !delSet.has(id));
       });
@@ -418,7 +576,6 @@ export function initAssetManager() {
         store.charRegex[k] = (store.charRegex[k] || []).filter((id) => !delSet.has(id));
       });
       persist();
-      // 同步移除原生正则 DOM 项（如果已渲染）
       delSet.forEach((id) => {
         const el = D.querySelector(`#saved_regex_scripts .regex-script-label[id="${CSS.escape ? CSS.escape(id) : id}"]`);
         if (el) el.remove();
@@ -461,7 +618,7 @@ export function initAssetManager() {
 
     // 3. 连带删除绑定的全局正则脚本
     if (deleteRegex && charObj.boundGlobalRegex.length) {
-      summary.regex = deleteRegexScriptsByIds(charObj.boundGlobalRegex);
+      summary.regex = await deleteRegexScriptsByIds(charObj.boundGlobalRegex);
     }
 
     delete store.charRegex[charObj.avatar];
@@ -622,9 +779,19 @@ export function initAssetManager() {
   // UI 渲染（嵌入透镜工坊 Shadow DOM，零样式冲突）
   // =========================================================================
   function renderPanel(container) {
-    const paint = () => {
+    const paint = ({ resetScroll = false } = {}) => {
       if (!container.isConnected) return;
       bindPresetAutoSync();
+
+      // 保存外层工坊滚动条与所有内层列表滚动位置，杜绝重绘/删除后跳回顶部！
+      const outerScrollEl = container.closest ? container.closest('.scroll-box') : null;
+      const savedOuterTop = (!resetScroll && outerScrollEl) ? outerScrollEl.scrollTop : 0;
+      const savedInnerTops = new Map();
+      if (!resetScroll) {
+        container.querySelectorAll('[data-am-scroll]').forEach((el) => {
+          savedInnerTops.set(el.getAttribute('data-am-scroll'), el.scrollTop);
+        });
+      }
 
       const presets = listPresets();
       const chars = listCharacters();
@@ -680,7 +847,7 @@ export function initAssetManager() {
                   ${isExp ? `
                     <div style="margin-top:9px;padding-top:9px;border-top:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:7px;">
                       <input class="ws-inp" id="am-edit-search" type="text" placeholder="筛选全局正则脚本 (${regexes.length} 条)…" value="${escHtml(editSearch)}" style="height:32px;font-size:12px;">
-                      <div style="max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
+                      <div data-am-scroll="edit-pr" style="max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
                         ${editRegexes.length ? editRegexes.map((r) => {
                           const on = boundIds.includes(r.id);
                           return `
@@ -746,7 +913,7 @@ export function initAssetManager() {
                       <div>
                         <div class="ws-sub" style="margin-bottom:4px;">关联全局正则脚本（删卡时可一键同步清理）</div>
                         <input class="ws-inp" id="am-edit-search" type="text" placeholder="搜索全局正则脚本…" value="${escHtml(editSearch)}" style="height:32px;font-size:12px;margin-bottom:6px;">
-                        <div style="max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
+                        <div data-am-scroll="edit-ch" style="max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;">
                           ${editRegexes.length ? editRegexes.map((r) => {
                             const on = boundRx.includes(r.id);
                             return `
@@ -815,7 +982,7 @@ export function initAssetManager() {
                   <button type="button" class="ws-mini-pill active" id="am-sel-all-orphans">全选无主 (${orphanWorlds.length})</button>
                   <button type="button" class="ws-mini-pill" id="am-clr-orphans">取消全选</button>
                 </div>
-                <div style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;">
+                <div data-am-scroll="orphan" style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;">
                   ${orphanWorlds.map((o) => {
                     const key = `ow::${o.name}`;
                     const on = selectedKeys.has(key);
@@ -998,6 +1165,21 @@ export function initAssetManager() {
         ${contentHtml}
       `;
 
+      // 立即还原外层与内层滚动位置（并补一帧 rAF 适配 iOS Safari）
+      const restoreScroll = () => {
+        if (outerScrollEl && savedOuterTop > 0) {
+          outerScrollEl.scrollTop = Math.min(savedOuterTop, Math.max(0, outerScrollEl.scrollHeight - outerScrollEl.clientHeight));
+        }
+        savedInnerTops.forEach((topVal, key) => {
+          const el = container.querySelector(`[data-am-scroll="${key}"]`);
+          if (el && topVal > 0) {
+            el.scrollTop = Math.min(topVal, Math.max(0, el.scrollHeight - el.clientHeight));
+          }
+        });
+      };
+      restoreScroll();
+      P.requestAnimationFrame(restoreScroll);
+
       // ---- 事件绑定 ----
       container.querySelectorAll('[data-amsub]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -1005,7 +1187,7 @@ export function initAssetManager() {
           searchKw = '';
           expandedKey = '';
           editSearch = '';
-          paint();
+          paint({ resetScroll: true });
         });
       });
 
@@ -1085,7 +1267,7 @@ export function initAssetManager() {
           try {
             await deletePresetByName(prName);
             let rxCnt = 0;
-            if (delRx && boundIds.length) rxCnt = deleteRegexScriptsByIds(boundIds);
+            if (delRx && boundIds.length) rxCnt = await deleteRegexScriptsByIds(boundIds);
             delete store.presetRegex[prName];
             persist();
             notify(`已删除预设「${prName}」${rxCnt ? ` 及 ${rxCnt} 条绑定正则` : ''}`, 'success');
@@ -1184,7 +1366,12 @@ export function initAssetManager() {
         chk.addEventListener('change', () => {
           const i = Number(chk.getAttribute('data-sm-idx'));
           if (scanMatchResults && scanMatchResults[i]) scanMatchResults[i].checked = chk.checked;
-          paint();
+          const btn = container.querySelector('#am-apply-matches');
+          if (btn && scanMatchResults) {
+            const c = scanMatchResults.filter((m) => m.checked).length;
+            btn.disabled = c === 0;
+            btn.textContent = `⚡ 一键写入已勾选的 ${c} 项匹配绑定`;
+          }
         });
       });
       const applyMatchBtn = container.querySelector('#am-apply-matches');
@@ -1234,14 +1421,16 @@ export function initAssetManager() {
       if (selAllOrph) {
         selAllOrph.addEventListener('click', () => {
           orphanWorlds.forEach((o) => selectedKeys.add(`ow::${o.name}`));
-          paint();
+          container.querySelectorAll('[data-sel-key^="ow::"]').forEach((el) => { el.checked = true; });
+          refreshSelectionButtonsInPlace();
         });
       }
       const clrOrph = container.querySelector('#am-clr-orphans');
       if (clrOrph) {
         clrOrph.addEventListener('click', () => {
           orphanWorlds.forEach((o) => selectedKeys.delete(`ow::${o.name}`));
-          paint();
+          container.querySelectorAll('[data-sel-key^="ow::"]').forEach((el) => { el.checked = false; });
+          refreshSelectionButtonsInPlace();
         });
       }
       const delOrphBtn = container.querySelector('#am-del-orphans');
@@ -1252,12 +1441,24 @@ export function initAssetManager() {
           if (!P.confirm(`确定一键删除选中的 ${names.length} 本无主世界书吗？此操作不可恢复：\n\n${names.slice(0, 10).join('、')}${names.length > 10 ? ' 等…' : ''}`)) return;
           busyMsg = `正在批量删除 ${names.length} 本无主世界书…`;
           paint();
-          let ok = 0;
+          const deletedOk = [];
+          const failed = [];
           for (const n of names) {
-            try { await deleteWorldByName(n); selectedKeys.delete(`ow::${n}`); ok++; } catch (_) {}
+            try {
+              await deleteWorldByName(n, { skipUiRefresh: true });
+              selectedKeys.delete(`ow::${n}`);
+              deletedOk.push(n);
+            } catch (err) {
+              failed.push(`${n}（${err && err.message ? err.message : String(err)}）`);
+            }
           }
+          if (deletedOk.length) await syncNativeWorldInfoUI(deletedOk);
           busyMsg = '';
-          notify(`已清理 ${ok} / ${names.length} 本无主世界书`, ok ? 'success' : 'error');
+          if (failed.length) {
+            notify(`已删 ${deletedOk.length} / ${names.length} 本；失败 ${failed.length} 本：${failed[0]}`, deletedOk.length ? 'warning' : 'error');
+          } else {
+            notify(`已彻底删除 ${deletedOk.length} 本无主世界书，并已同步刷新酒馆列表`, 'success');
+          }
           paint();
         });
       }
@@ -1268,7 +1469,7 @@ export function initAssetManager() {
           batchCat = b.getAttribute('data-bcat');
           searchKw = '';
           selectedKeys.clear();
-          paint();
+          paint({ resetScroll: true });
         });
       });
       const chkLinkedRx = container.querySelector('#am-chk-linked-rx');
@@ -1287,12 +1488,32 @@ export function initAssetManager() {
           fetchPlugins(true).then(() => paint());
         });
       }
+      const refreshSelectionButtonsInPlace = () => {
+        const delOrph = container.querySelector('#am-del-orphans');
+        if (delOrph) {
+          const c = orphanWorlds.filter((o) => selectedKeys.has(`ow::${o.name}`)).length;
+          delOrph.disabled = c === 0;
+          delOrph.textContent = `🗑️ 一键批量删除选中的无主世界书 (${c})`;
+        }
+        const batchBtn = container.querySelector('#am-batch-exec');
+        if (batchBtn) {
+          const prefix = batchCat === 'presets' ? 'bp::' : (batchCat === 'worlds' ? 'bw::' : (batchCat === 'regex' ? 'br::' : 'bx::'));
+          const c = Array.from(container.querySelectorAll('[data-sel-key]:not(:disabled)'))
+            .filter((el) => {
+              const k = el.getAttribute('data-sel-key') || '';
+              return k.startsWith(prefix) && selectedKeys.has(k);
+            }).length;
+          batchBtn.disabled = c === 0;
+          batchBtn.textContent = `🗑️ 批量删除 (${c})`;
+        }
+      };
+
       container.querySelectorAll('[data-sel-key]').forEach((chk) => {
         chk.addEventListener('change', () => {
           const k = chk.getAttribute('data-sel-key');
           if (chk.checked) selectedKeys.add(k);
           else selectedKeys.delete(k);
-          paint();
+          refreshSelectionButtonsInPlace();
         });
       });
 
@@ -1300,16 +1521,20 @@ export function initAssetManager() {
       if (selAllBtn) {
         selAllBtn.addEventListener('click', () => {
           container.querySelectorAll('[data-sel-key]:not(:disabled)').forEach((chk) => {
+            chk.checked = true;
             selectedKeys.add(chk.getAttribute('data-sel-key'));
           });
-          paint();
+          refreshSelectionButtonsInPlace();
         });
       }
       const selNoneBtn = container.querySelector('#am-sel-none');
       if (selNoneBtn) {
         selNoneBtn.addEventListener('click', () => {
-          selectedKeys.clear();
-          paint();
+          container.querySelectorAll('[data-sel-key]:not(:disabled)').forEach((chk) => {
+            chk.checked = false;
+            selectedKeys.delete(chk.getAttribute('data-sel-key'));
+          });
+          refreshSelectionButtonsInPlace();
         });
       }
 
@@ -1325,21 +1550,27 @@ export function initAssetManager() {
             if (!P.confirm(`确定批量删除 ${names.length} 个对话预设吗？${batchDeleteLinkedRegex ? '\n（将同步删除它们已绑定的正则脚本）' : ''}\n\n${names.slice(0, 8).join('、')}`)) return;
             busyMsg = `正在批量删除 ${names.length} 个预设…`;
             paint();
-            let ok = 0; let rxTotal = 0;
+            let ok = 0; let rxTotal = 0; const failed = [];
             for (const n of names) {
               try {
                 await deletePresetByName(n);
                 if (batchDeleteLinkedRegex && Array.isArray(store.presetRegex[n]) && store.presetRegex[n].length) {
-                  rxTotal += deleteRegexScriptsByIds(store.presetRegex[n]);
+                  rxTotal += await deleteRegexScriptsByIds(store.presetRegex[n]);
                 }
                 delete store.presetRegex[n];
+                selectedKeys.delete(`bp::${n}`);
                 ok++;
-              } catch (_) {}
+              } catch (err) {
+                failed.push(err && err.message ? err.message : n);
+              }
             }
             persist();
-            selectedKeys.clear();
             busyMsg = '';
-            notify(`已批量删除 ${ok} 个预设${rxTotal ? ` + ${rxTotal} 条绑定正则` : ''}`, ok ? 'success' : 'error');
+            if (failed.length) {
+              notify(`已删 ${ok} / ${names.length} 个预设；失败：${failed[0]}`, ok ? 'warning' : 'error');
+            } else {
+              notify(`已批量删除 ${ok} 个预设${rxTotal ? ` + ${rxTotal} 条绑定正则` : ''}`, 'success');
+            }
             paint();
           } else if (batchCat === 'worlds') {
             const names = keys.filter((k) => k.startsWith('bw::')).map((k) => k.slice(4));
@@ -1347,19 +1578,30 @@ export function initAssetManager() {
             if (!P.confirm(`确定批量删除 ${names.length} 本世界书吗？此操作不可恢复：\n\n${names.slice(0, 10).join('、')}`)) return;
             busyMsg = `正在批量删除 ${names.length} 本世界书…`;
             paint();
-            let ok = 0;
+            const deletedOk = [];
+            const failed = [];
             for (const n of names) {
-              try { await deleteWorldByName(n); ok++; } catch (_) {}
+              try {
+                await deleteWorldByName(n, { skipUiRefresh: true });
+                selectedKeys.delete(`bw::${n}`);
+                deletedOk.push(n);
+              } catch (err) {
+                failed.push(`${n}（${err && err.message ? err.message : String(err)}）`);
+              }
             }
-            selectedKeys.clear();
+            if (deletedOk.length) await syncNativeWorldInfoUI(deletedOk);
             busyMsg = '';
-            notify(`已批量删除 ${ok} / ${names.length} 本世界书`, ok ? 'success' : 'error');
+            if (failed.length) {
+              notify(`已删 ${deletedOk.length} / ${names.length} 本；失败 ${failed.length} 本：${failed[0]}`, deletedOk.length ? 'warning' : 'error');
+            } else {
+              notify(`已彻底删除 ${deletedOk.length} 本世界书，并已同步刷新酒馆列表`, 'success');
+            }
             paint();
           } else if (batchCat === 'regex') {
             const ids = keys.filter((k) => k.startsWith('br::')).map((k) => k.slice(4));
             if (!ids.length) return;
             if (!P.confirm(`确定批量删除选中的 ${ids.length} 条全局正则脚本吗？`)) return;
-            const removed = deleteRegexScriptsByIds(ids);
+            const removed = await deleteRegexScriptsByIds(ids);
             selectedKeys.clear();
             notify(`已批量删除 ${removed} 条正则脚本`, removed ? 'success' : 'warning');
             paint();

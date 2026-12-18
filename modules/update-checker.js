@@ -6,7 +6,7 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.7.0';
+export const CURRENT_VERSION = '2.7.1';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
@@ -15,6 +15,17 @@ const STORAGE_KEY = 'lens_os_update_prefs_v4';
 const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却
 
 export const CHANGELOG = [
+  {
+    version: '2.7.1',
+    date: '2026-12-18',
+    title: '彻底修复世界书/预设删不掉与勾选回顶 · 恢复首页角色卡高清原图',
+    items: [
+      '修复「04 · 资产绑定与批量清理」删除世界书后酒馆原生下拉与内存列表残留的问题：保留世界书精确原名，联动酒馆原生 /scripts/world-info.js 与 /api/worldinfo/delete 彻底落盘删除，同步刷新 #world_editor_select、#world_info 与 ctx.world_names，并如实提示任何报错。',
+      '修复预设批量删除与正则脚本即时落盘保存，避免刷新后回滚。',
+      '彻底修复世界书列表往下拉勾选或删除后自动滚回顶部的体验 Bug：勾选改为就地零重绘更新，删除重绘时双层锁定外层工坊与内层列表滚动位置。',
+      '首页角色卡网格恢复加载高清原图（同时保留浏览器磁盘缓存、懒加载与异步解码），彻底解决卡片发糊问题。',
+    ],
+  },
   {
     version: '2.7.0',
     date: '2026-12-18',
