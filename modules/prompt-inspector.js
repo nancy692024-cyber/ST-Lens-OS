@@ -579,7 +579,7 @@ export function initPromptInspector() {
 
   function finalizeTurnRecord(rec) {
     if (!rec) return;
-    rec.totalMs = Date.now() - rec.startedAt;
+    if (rec.totalMs == null) rec.totalMs = Math.max(0, Date.now() - rec.startedAt);
     // Also split inline <think>...</think> or <thinking>...</thinking> if reasoningText was empty
     if (!rec.reasoningText && rec.replyText) {
       const m = rec.replyText.match(/<(think|thinking|thought)>([\s\S]*?)<\/\1>/i);
@@ -943,6 +943,8 @@ export function initPromptInspector() {
       reasoning: Number(rec.usage.reasoning_tokens) || 0,
       total: Number(rec.usage.total_tokens) || 0,
       estimated: Boolean(rec.usage.estimated),
+      totalMs: rec.totalMs != null ? Number(rec.totalMs) : null,
+      ttftMs: rec.ttftMs != null ? Number(rec.ttftMs) : null,
       model: rec.model || '',
     };
   }

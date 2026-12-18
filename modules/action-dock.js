@@ -38,7 +38,6 @@ export function initActionDock() {
     const ICON_EDIT = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
     const ICON_CONTINUE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
     const ICON_COPY = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-    const ICON_INSPECT = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
     const ICON_DOTS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 
     let dead = false;
@@ -284,18 +283,6 @@ export function initActionDock() {
       }
       items.appendChild(makeSep());
       items.appendChild(makeBtn('复制', ICON_COPY, '', () => triggerCopy(mesEl)));
-      if (!isUser) {
-        items.appendChild(makeSep());
-        items.appendChild(makeBtn('提示词', ICON_INSPECT, 'is-accent', () => {
-          closeAllDocks();
-          const mid = getMesId(mesEl);
-          if (P.__lensOS && typeof P.__lensOS.openPromptInspector === 'function') {
-            P.__lensOS.openPromptInspector({ mesId: mid, subTab: 'prompt' });
-          } else {
-            notify('透视引擎正在就绪，请稍候再试', 'info');
-          }
-        }));
-      }
 
       trigger.addEventListener('click', (e) => {
         e.preventDefault();
@@ -312,11 +299,28 @@ export function initActionDock() {
       syncFloorTokenPill(mesEl);
     }
 
-    function fmtTok(n) {
-      const v = Number(n) || 0;
-      if (v >= 10000) return `${(v / 1000).toFixed(1)}k`;
-      if (v >= 1000) return `${(v / 1000).toFixed(2).replace(/0$/, '')}k`;
-      return String(v);
+    function fmtTotalTok(n) {
+      const v = Math.max(0, Math.round(Number(n) || 0));
+      if (v >= 100000) return `${(v / 1000).toFixed(1)}k`;
+      return v.toLocaleString('en-US');
+    }
+
+    function fmtDuration(ms) {
+      if (ms == null || !Number.isFinite(ms) || ms <= 0) return '';
+      return `${(ms / 1000).toFixed(1)}s`;
+    }
+
+    function parseStGenDurationMs(m) {
+      if (!m || typeof m !== 'object') return null;
+      const sRaw = m.gen_started || (m.extra && m.extra.gen_started);
+      const eRaw = m.gen_finished || (m.extra && m.extra.gen_finished);
+      if (!sRaw || !eRaw) return null;
+      const s = typeof sRaw === 'number' ? sRaw : Date.parse(sRaw);
+      const e = typeof eRaw === 'number' ? eRaw : Date.parse(eRaw);
+      if (Number.isFinite(s) && Number.isFinite(e) && e > s && (e - s) < 3600000) {
+        return e - s;
+      }
+      return null;
     }
 
     function estMsgTokens(text) {
@@ -335,11 +339,48 @@ export function initActionDock() {
         if (pill) pill.style.display = 'none';
         return;
       }
+
+      const live = (P.__lensOS && typeof P.__lensOS.getFloorTokenInfo === 'function')
+        ? P.__lensOS.getFloorTokenInfo(mid)
+        : null;
+      const ctx = getSTContext();
+      const m = (mid >= 0 && ctx && Array.isArray(ctx.chat)) ? ctx.chat[mid] : null;
+
+      let durMs = (live && live.totalMs != null && live.totalMs > 0) ? live.totalMs : parseStGenDurationMs(m);
+      let totalTok = 0;
+      let isEst = false;
+
+      if (live && live.total > 0) {
+        totalTok = live.total;
+        isEst = Boolean(live.estimated);
+      } else if (m) {
+        const nativeTok = Number(m.extra && (m.extra.token_count || (m.extra.api_usage && m.extra.api_usage.total_tokens))) || 0;
+        if (nativeTok > 0) {
+          totalTok = nativeTok;
+          isEst = false;
+        } else {
+          const mesText = typeof m.mes === 'string' ? m.mes : '';
+          const cotText = (m.extra && typeof m.extra.reasoning === 'string') ? m.extra.reasoning : '';
+          totalTok = (mesText ? estMsgTokens(mesText) : 0) + (cotText ? estMsgTokens(cotText) : 0);
+          isEst = true;
+        }
+      }
+
+      const parts = [];
+      const durStr = fmtDuration(durMs);
+      if (durStr) parts.push(durStr);
+      if (totalTok > 0) parts.push(`${isEst ? '~' : ''}${fmtTotalTok(totalTok)} tok`);
+
+      if (!parts.length) {
+        if (pill) pill.style.display = 'none';
+        return;
+      }
+
       if (!pill) {
         pill = D.createElement('button');
         pill.type = 'button';
         pill.className = 'lens-floor-tok-pill';
-        pill.title = '查看本楼提示词、思维链与 Token 明细';
+        pill.title = '点击查看本楼提示词、思维链与 Token 明细';
         pill.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -351,35 +392,10 @@ export function initActionDock() {
         });
         mesEl.appendChild(pill);
       }
+
       pill.style.display = '';
-      const lastAi = isLastAiMessage(mesEl);
-      pill.classList.toggle('has-swipe-left', lastAi);
-
-      const live = (P.__lensOS && typeof P.__lensOS.getFloorTokenInfo === 'function')
-        ? P.__lensOS.getFloorTokenInfo(mid)
-        : null;
-
-      let label = '';
-      if (live && live.total > 0) {
-        const parts = [`↑${fmtTok(live.prompt)}`, `↓${fmtTok(live.completion)}`];
-        if (live.reasoning > 0) parts.push(`思${fmtTok(live.reasoning)}`);
-        label = parts.join(' · ');
-        pill.classList.add('is-live');
-      } else {
-        const ctx = getSTContext();
-        const m = (mid >= 0 && ctx && Array.isArray(ctx.chat)) ? ctx.chat[mid] : null;
-        const mesText = (m && typeof m.mes === 'string') ? m.mes : '';
-        const est = mesText ? estMsgTokens(mesText) : 0;
-        const cotEst = (m && m.extra && typeof m.extra.reasoning === 'string' && m.extra.reasoning)
-          ? estMsgTokens(m.extra.reasoning)
-          : 0;
-        if (est > 0) {
-          label = cotEst > 0 ? `~${fmtTok(est)} tok · 思${fmtTok(cotEst)}` : `~${fmtTok(est)} tok`;
-        } else {
-          label = '提示词/Tok';
-        }
-        pill.classList.remove('is-live');
-      }
+      pill.classList.toggle('is-live', Boolean(live && live.total > 0));
+      const label = parts.join(' · ');
       if (pill.textContent !== label) pill.textContent = label;
     }
 

@@ -6,7 +6,7 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.7.4';
+export const CURRENT_VERSION = '2.7.5';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
@@ -15,6 +15,15 @@ const STORAGE_KEY = 'lens_os_update_prefs_v4';
 const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却
 
 export const CHANGELOG = [
+  {
+    version: '2.7.5',
+    date: '2026-12-18',
+    title: '楼层底部 Token 居中微显（总出字时间 + 总 Token）· 精简 ··· 操作条',
+    items: [
+      '移除楼层 ··· 展开胶囊里的「提示词」按钮，恢复清爽的「删除 / 修改 / 续写 / 复制」4 项操作条，不再拥挤遮挡。',
+      'AI 楼层底部 Token 移至正下方居中，改为无底框、低透明度（浅色微显）、9.5px 小字号展示「总出字时间 · 总 Token」（如 14.2s · 18,420 tok）；轻点该文字依然可直接打开本楼提示词与 Token 透视窗，展开 ··· 时自动隐去。',
+    ],
+  },
   {
     version: '2.7.4',
     date: '2026-12-18',
