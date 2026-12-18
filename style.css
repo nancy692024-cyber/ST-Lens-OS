@@ -2034,7 +2034,7 @@ body #toast-container > .toast {
   }
 }
 /* =========================================================================
-   ✦ LENS OS 插件前端重构扩展层 (v2.5.1)
+   ✦ LENS OS 插件前端重构扩展层 (v2.5.2)
    所有 --lens-* 变量均可通过「✦ 透镜工坊 → 06 插件美化」或自定义 CSS 覆盖
    ========================================================================= */
 :root {
@@ -3137,4 +3137,120 @@ body:has(#chat > .welcomePanel) #chat > .welcomePanel {
   background: rgba(244, 63, 94, 0.14) !important;
   border: 1px solid rgba(248, 113, 113, 0.36) !important;
   color: #fecaca !important;
+}
+
+/* =========================================================================
+   ✦ v2.5.2 首页角色卡自绘排序下拉菜单（替代原生 select，彻底解决手机端闪退）
+   ========================================================================= */
+.lens-sort-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+#chat > .welcomePanel #lens-home-body button.lens-sort-btn {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 11px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--lens-edge, rgba(255,255,255,0.12)) !important;
+  background: rgba(24, 24, 34, 0.78) !important;
+  color: #f0f0fa !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-sort-btn.active {
+  background: var(--lens-accent-soft, rgba(134,104,235,0.26)) !important;
+  border-color: rgba(183, 158, 255, 0.56) !important;
+  color: #ffffff !important;
+}
+.lens-sort-caret {
+  font-size: 10px;
+  opacity: 0.75;
+}
+.lens-sort-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 124px;
+  padding: 5px;
+  border-radius: 13px;
+  background: rgba(20, 20, 30, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(183, 158, 255, 0.34);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.62);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 60;
+}
+#chat > .welcomePanel #lens-home-body button.lens-sort-opt {
+  width: 100% !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 10px !important;
+  border-radius: 8px !important;
+  border: none !important;
+  background: transparent !important;
+  color: rgba(232, 234, 246, 0.9) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-sort-opt:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-sort-opt.active {
+  background: rgba(134, 104, 235, 0.24) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+.lens-sort-chk {
+  color: var(--lens-accent-hi, #b79eff);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 首页紧凑左右边距：取消 #chat 聊天内边距与 .welcomePanel 叠加，与顶栏自然对齐 */
+body.lens-home-mounted #sheld,
+body:has(#chat > .welcomePanel) #sheld {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+body.lens-home-mounted #chat,
+body:has(#chat > .welcomePanel) #chat {
+  padding: 2px 0 10px !important;
+}
+body.lens-home-mounted #chat > .welcomePanel,
+body:has(#chat > .welcomePanel) #chat > .welcomePanel {
+  width: 100% !important;
+  max-width: 960px !important;
+  margin: 0 auto !important;
+  box-sizing: border-box !important;
+  padding: 4px 8px calc(32px + env(safe-area-inset-bottom)) !important;
+}
+@media (max-width: 680px) {
+  body.lens-home-mounted #sheld,
+  body:has(#chat > .welcomePanel) #sheld {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    left: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  body.lens-home-mounted #chat > .welcomePanel,
+  body:has(#chat > .welcomePanel) #chat > .welcomePanel {
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+  }
 }
