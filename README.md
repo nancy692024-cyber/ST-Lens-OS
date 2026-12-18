@@ -1,4 +1,4 @@
-# ✦ 透镜前端重构插件 (Lens OS) v2.4.0
+# ✦ 透镜前端重构插件 (Lens OS) v2.4.1
 
 一款专为 **SillyTavern（酒馆）** 打造的一体化前端重构扩展插件，完整整合了「透镜·沉浸暗幕 v4.5.7」主题及全部配套脚本，并带来纯净首页角色卡中心（支持自定义几行几列布局）、Mufy 玩家速通指南、版本更新推送与 7 大工坊工具。
 
@@ -12,7 +12,7 @@
 3. 在 SillyTavern 中点击顶部「扩展插件 → 安装扩展 (Install Extension)」，粘贴你的仓库 URL 即可安装。
 
 ### 方法 B：本地解压安装
-1. 解压 `lens-os-sillytavern-plugin-v2.4.0.zip`，得到 `lens-os` 文件夹。
+1. 解压 `lens-os-sillytavern-plugin-v2.4.1.zip`，得到 `lens-os` 文件夹。
 2. 将整个 `lens-os` 文件夹复制到 SillyTavern 目录下的：
    ```
    SillyTavern/public/scripts/extensions/third-party/lens-os
@@ -24,7 +24,7 @@
 
 ---
 
-## ✨ v2.4.0 核心功能总览
+## ✨ v2.4.1 核心功能总览
 
 - **纯净首页 + 角色卡自由行列布局**：
   - 完整保留酒馆原生 9 图标顶栏与原背景，彻底隐藏首页底部输入框与欢迎助手提示/附挂组件；
