@@ -254,7 +254,9 @@ export function initHomeHub() {
   let selectedCreator = '';
   let tagsExpanded = false;
   let layoutPanelOpen = false;
+  let sortMenuOpen = false;
   let charPage = 1;
+  let lastCharsSig = '';
   let favSearch = '';
   let sortMode = false;
   let randomSeedMap = new Map();
@@ -1023,12 +1025,22 @@ export function initHomeHub() {
           ${charViewMode === 'all' ? `
             <div class="lens-mode-right">
               <button type="button" class="lens-layout-btn ${layoutPanelOpen || layoutCustom ? 'active' : ''}" id="lens-layout-toggle-btn" title="自定义角色卡行列与比例">${escHtml(layoutBtnText)}</button>
-              <select class="lens-sort-sel" id="lens-char-sort" aria-label="排序">
-                <option value="newest" ${plazaPrefs.sortBy === 'newest' ? 'selected' : ''}>最新添加</option>
-                <option value="fav" ${plazaPrefs.sortBy === 'fav' ? 'selected' : ''}>收藏优先</option>
-                <option value="name" ${plazaPrefs.sortBy === 'name' ? 'selected' : ''}>按名称</option>
-                <option value="random" ${plazaPrefs.sortBy === 'random' ? 'selected' : ''}>随机</option>
-              </select>
+              <div class="lens-sort-wrap">
+                <button type="button" class="lens-sort-btn ${sortMenuOpen ? 'active' : ''}" id="lens-sort-toggle-btn" aria-haspopup="listbox" aria-expanded="${sortMenuOpen ? 'true' : 'false'}">
+                  <span>${escHtml(({ newest: '最新添加', fav: '收藏优先', name: '按名称', random: '随机排序' })[plazaPrefs.sortBy] || '最新添加')}</span>
+                  <span class="lens-sort-caret">${sortMenuOpen ? '▴' : '▾'}</span>
+                </button>
+                ${sortMenuOpen ? `
+                  <div class="lens-sort-menu" id="lens-sort-menu" role="listbox">
+                    ${[['newest', '最新添加'], ['fav', '收藏优先'], ['name', '按名称'], ['random', '随机排序']].map(([val, lbl]) => `
+                      <button type="button" class="lens-sort-opt ${plazaPrefs.sortBy === val ? 'active' : ''}" data-sort-val="${val}">
+                        <span>${lbl}</span>
+                        <span class="lens-sort-chk">${plazaPrefs.sortBy === val ? '✓' : ''}</span>
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
             </div>
           ` : `<span style="font-size:11.5px;color:var(--lens-dim);">点击作者查看其全部作品</span>`}
         </div>
@@ -1067,12 +1079,12 @@ export function initHomeHub() {
         b.addEventListener('click', () => {
           charViewMode = b.getAttribute('data-cmode');
           charPage = 1;
-          if (charViewMode === 'creators') { selectedCreator = ''; selectedTag = 'ALL'; layoutPanelOpen = false; }
+          if (charViewMode === 'creators') { selectedCreator = ''; selectedTag = 'ALL'; layoutPanelOpen = false; sortMenuOpen = false; }
           renderHomeBody(wp);
         });
       });
       const lpToggle = body.querySelector('#lens-layout-toggle-btn');
-      if (lpToggle) lpToggle.addEventListener('click', () => { layoutPanelOpen = !layoutPanelOpen; renderHomeBody(wp); });
+      if (lpToggle) lpToggle.addEventListener('click', (e) => { e.stopPropagation(); layoutPanelOpen = !layoutPanelOpen; if (layoutPanelOpen) sortMenuOpen = false; renderHomeBody(wp); });
 
       body.querySelectorAll('[data-lp-cols]').forEach((b) => {
         b.addEventListener('click', () => { plazaPrefs.cols = Number(b.getAttribute('data-lp-cols')); charPage = 1; savePlazaPrefs(); renderHomeBody(wp); });
@@ -1093,16 +1105,28 @@ export function initHomeHub() {
       const lpReset = body.querySelector('#lens-lp-reset');
       if (lpReset) lpReset.addEventListener('click', () => { plazaPrefs = Object.assign({}, DEFAULT_PLAZA_PREFS, { sortBy: plazaPrefs.sortBy }); charPage = 1; savePlazaPrefs(); renderHomeBody(wp); notify('已恢复默认角色卡布局', 'info'); });
 
-      const sortSel = body.querySelector('#lens-char-sort');
-      if (sortSel) {
-        sortSel.addEventListener('change', () => {
-          plazaPrefs.sortBy = sortSel.value;
+      const sortToggle = body.querySelector('#lens-sort-toggle-btn');
+      if (sortToggle) {
+        sortToggle.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          sortMenuOpen = !sortMenuOpen;
+          if (sortMenuOpen) layoutPanelOpen = false;
+          renderHomeBody(wp);
+        });
+      }
+      body.querySelectorAll('[data-sort-val]').forEach((optBtn) => {
+        optBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          plazaPrefs.sortBy = optBtn.getAttribute('data-sort-val');
+          sortMenuOpen = false;
           charPage = 1;
           if (plazaPrefs.sortBy === 'random') randomSeedMap.clear();
           savePlazaPrefs();
           renderHomeBody(wp);
         });
-      }
+      });
       body.querySelectorAll('[data-tag]').forEach((b) => {
         b.addEventListener('click', () => { selectedTag = b.getAttribute('data-tag'); charPage = 1; renderHomeBody(wp); });
       });
@@ -1262,7 +1286,7 @@ export function initHomeHub() {
     if (chatScroller) chatScroller.scrollTop = savedScroll;
   }
 
-  function renderHomeHub() {
+  function renderHomeHub(forceBody = true) {
     if (dead) return;
     const wp = D.querySelector('#chat > .welcomePanel');
     if (!wp) {
@@ -1333,7 +1357,24 @@ export function initHomeHub() {
     tabs.querySelectorAll('[data-htab]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-htab') === store.activeTab));
     decorateRecentCards(wp);
     updateTabCounts(wp);
-    renderHomeBody(wp);
+    const activeEl = D.activeElement;
+    const userBusyInBody = Boolean(
+      sortMenuOpen
+      || layoutPanelOpen
+      || (activeEl && body.contains(activeEl) && /^(INPUT|TEXTAREA|SELECT)$/i.test(activeEl.tagName))
+    );
+    const curCharsSig = store.activeTab === 'chars'
+      ? `${getAllCharacterCards().length}|${store.favChars.length}|${charViewMode}|${selectedCreator}|${selectedTag}`
+      : store.activeTab;
+    const bodyAlreadyMounted = body.childElementCount > 0;
+    const shouldRedrawBody = forceBody
+      || !bodyAlreadyMounted
+      || (store.activeTab !== 'chars' && !userBusyInBody)
+      || (store.activeTab === 'chars' && !userBusyInBody && curCharsSig !== lastCharsSig);
+    if (shouldRedrawBody) {
+      lastCharsSig = curCharsSig;
+      renderHomeBody(wp);
+    }
     autoExpandRecentChats(wp);
     if (P.__lensOS && P.__lensOS.updateChecker && typeof P.__lensOS.updateChecker.syncHomeBanner === 'function') {
       P.__lensOS.updateChecker.syncHomeBanner();
@@ -1368,15 +1409,24 @@ export function initHomeHub() {
       obsTimer = null;
       if (dead) return;
       mountExtensionsBookmarkBtn();
-      renderHomeHub();
-    }, 100);
+      renderHomeHub(false);
+    }, 120);
   };
 
+  const isOwnLensNode = (node) => {
+    if (!node || node.nodeType !== 1) return false;
+    const id = node.id || '';
+    if (id.startsWith('lens-')) return true;
+    const cls = typeof node.className === 'string' ? node.className : '';
+    return /lens-/.test(cls);
+  };
   const observer = new P.MutationObserver((recs) => {
     if (dead) return;
     for (const r of recs) {
       const t = r.target;
       if (t && t.closest && (t.closest('#lens-home-head') || t.closest('#lens-update-banner') || t.closest('#lens-home-tabs') || t.closest('#lens-home-body') || t.closest('#lens-home-modal-host'))) continue;
+      const changed = [...(r.addedNodes || []), ...(r.removedNodes || [])];
+      if (changed.length > 0 && changed.every(isOwnLensNode)) continue;
       scheduleSync();
       break;
     }
@@ -1396,7 +1446,24 @@ export function initHomeHub() {
     });
   }
 
-  bind(D, 'keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+  bind(D, 'keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeModal();
+      if (sortMenuOpen) {
+        sortMenuOpen = false;
+        const wp = D.querySelector('#chat > .welcomePanel');
+        if (wp) renderHomeBody(wp);
+      }
+    }
+  });
+  bind(D, 'click', (e) => {
+    if (!sortMenuOpen) return;
+    const t = e.target;
+    if (t && t.closest && t.closest('.lens-sort-wrap')) return;
+    sortMenuOpen = false;
+    const wp = D.querySelector('#chat > .welcomePanel');
+    if (wp) renderHomeBody(wp);
+  });
 
   const timerId = P.setInterval(() => {
     if (dead) return;

@@ -6,7 +6,7 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.5.1';
+export const CURRENT_VERSION = '2.5.2';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
@@ -15,6 +15,16 @@ const STORAGE_KEY = 'lens_os_update_prefs_v2';
 const CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 小时自动检测冷却
 
 export const CHANGELOG = [
+  {
+    version: '2.5.2',
+    date: '2026-12-18',
+    title: '修复首页排序按钮闪退 · 自绘暗幕排序菜单 · 消除后台无效重绘',
+    items: [
+      '将首页角色卡「最新添加」排序下拉框从原生 select 重构为自绘暗幕毛玻璃菜单，彻底解决手机端点击闪一下就消失的问题。',
+      '优化首页 MutationObserver 与更新横幅缓存机制：展开布局/排序面板或输入搜索时不再被后台定时检测打断重绘。',
+      '收窄首页左右留白边距，去除 #chat 与欢迎面板双重叠加内边距，卡片画面更舒展贴边。',
+    ],
+  },
   {
     version: '2.5.1',
     date: '2026-12-18',
@@ -367,11 +377,14 @@ export function initUpdateChecker() {
       return;
     }
 
+    const bannerSig = `${showNew ? 'N' : 'U'}|${updateReadyReload ? 'R' : '0'}|${updating ? 'B' : '0'}|${prefs.latestVersion}|${CURRENT_VERSION}`;
     if (!banner) {
       banner = D.createElement('div');
       banner.id = 'lens-update-banner';
       head.insertAdjacentElement('afterend', banner);
     }
+    if (!banner.hidden && banner.dataset.lensSig === bannerSig) return;
+    banner.dataset.lensSig = bannerSig;
     banner.hidden = false;
 
     const actionHtml = updateReadyReload
