@@ -1535,7 +1535,6 @@ body[data-mufy-input-style="minimal"] #send_form #nonQRFormItems:focus-within {
 body.no-blur .drawer-content,
 #left-nav-panel,
 #right-nav-panel {
-  z-index: 2999 !important;
   pointer-events: auto !important;
   background: #13131a !important;
   background-color: #13131a !important;
@@ -2034,7 +2033,7 @@ body #toast-container > .toast {
   }
 }
 /* =========================================================================
-   ✦ LENS OS 插件前端重构扩展层 (v2.5.6)
+   ✦ LENS OS 插件前端重构扩展层 (v2.5.7)
    所有 --lens-* 变量均可通过「✦ 透镜工坊 → 06 插件美化」或自定义 CSS 覆盖
    ========================================================================= */
 :root {
@@ -3140,7 +3139,7 @@ body:has(#chat > .welcomePanel) #chat > .welcomePanel {
 }
 
 /* =========================================================================
-   ✦ v2.5.6 首页角色卡自绘排序下拉菜单（替代原生 select，彻底解决手机端闪退）
+   ✦ v2.5.7 首页角色卡自绘排序下拉菜单（替代原生 select，彻底解决手机端闪退）
    ========================================================================= */
 .lens-sort-wrap {
   position: relative;

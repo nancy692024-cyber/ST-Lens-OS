@@ -1,5 +1,5 @@
 /* =========================================================================
- * 透镜前端重构插件 (Lens OS) v2.5.2 — SillyTavern 原生扩展插件入口
+ * 透镜前端重构插件 (Lens OS) v2.5.7 — SillyTavern 原生扩展插件入口
  * 整合：沉浸暗幕主题 + 透镜全局脚本 + 原版 ☰ 中控台 + 楼层折叠胶囊 + 纯净首页角色卡中心（自定义行列布局）
  * 工坊 01~07：
  *   01 新手 & 平台迁移保姆指南 · 02 提示词透视与 AI 原始回复 · 03 智能导入与内置预设
@@ -13,6 +13,7 @@ import {
 import { initThemeStudio } from './modules/theme-studio.js';
 import { initCoreLens } from './modules/core-lens.js';
 import { initControlCenter } from './modules/control-center.js';
+import { initPresetSidebar } from './modules/preset-sidebar.js';
 import { initActionDock } from './modules/action-dock.js';
 import { initHomeHub } from './modules/home-hub.js';
 import { initMenuCustomizer } from './modules/menu-customizer.js';
