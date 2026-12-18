@@ -1,0 +1,669 @@
+/* Lens OS Module: ② 本轮提示词透视（搜索+插件归属） & ③ AI 原始回复与原生思维链全量 Token */
+import {
+  getHostWindow,
+  getSTContext,
+  escHtml,
+  copyText,
+  estimateTokens,
+} from './shared.js';
+
+const KNOWN_PLUGIN_LABELS = [
+  [/memory|summary|summarize/i, '插件 · 记忆总结'],
+  [/table|database|sheet|记忆表格|数据库/i, '插件 · 记忆表格/数据库'],
+  [/variable|mvu|var_/i, '插件 · 变量管理器'],
+  [/tavern_?helper|js[-_]?slash|酒馆助手/i, '插件 · 酒馆助手'],
+  [/vector|rag|chromadb/i, '插件 · 向量记忆'],
+  [/guided|steer|引导/i, '插件 · 引导生成'],
+  [/translate|翻译/i, '插件 · 聊天翻译'],
+  [/objective|quest|任务/i, '插件 · 目标/任务系统'],
+  [/chromadb|smart_?context/i, '插件 · 智能上下文'],
+  [/expression|live2d|sprite/i, '插件 · 表情/立绘'],
+  [/author.?note|floating_?prompt|2_floating_prompt/i, '作者注释'],
+  [/3_vectors/i, '插件 · 向量检索'],
+  [/1_memory/i, '插件 · 剧情摘要'],
+  [/4_vectors_data_bank/i, '插件 · 资料库向量'],
+  [/depth_prompt/i, '角色卡深度提示词'],
+];
+
+function prettyPluginName(rawKey) {
+  const k = String(rawKey || '').trim();
+  if (!k) return '第三方插件';
+  for (const [re, label] of KNOWN_PLUGIN_LABELS) {
+    if (re.test(k)) return `${label} (${k})`;
+  }
+  return `插件 · ${k}`;
+}
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function highlightText(raw, keyword) {
+  const escaped = escHtml(raw);
+  const kw = (keyword || '').trim();
+  if (!kw) return { html: escaped, hits: 0 };
+  const re = new RegExp(escapeRegExp(escHtml(kw)), 'gi');
+  let hits = 0;
+  const html = escaped.replace(re, (m) => {
+    hits++;
+    return `<mark class="ws-mark">${m}</mark>`;
+  });
+  return { html, hits };
+}
+
+export function initPromptInspector() {
+  const P = getHostWindow();
+  const D = P.document;
+  const historyRecords = []; // newest first, max 25 turns
+  const MAX_RECORDS = 25;
+  let pendingTurn = null;
+  let origFetch = null;
+  let dead = false;
+
+  // Build snapshot of current ST sources to attribute every outbound message block accurately
+  function buildSourceSnapshot() {
+    const ctx = getSTContext();
+    const snap = {
+      presetName: '',
+      presetPrompts: [],
+      charName: '',
+      charSnippets: [],
+      personaName: '',
+      personaDesc: '',
+      authorNote: '',
+      extPrompts: [],
+      chatSnippets: new Set(),
+      worldInfoNames: [],
+    };
+    try {
+      const pSel = D.getElementById('settings_preset_openai');
+      if (pSel && pSel.selectedIndex >= 0) {
+        snap.presetName = (pSel.options[pSel.selectedIndex].textContent || '').trim();
+      }
+      const anEl = D.getElementById('extension_floating_prompt');
+      if (anEl && anEl.value && anEl.value.trim()) snap.authorNote = anEl.value.trim();
+
+      const wiSel = D.getElementById('world_info');
+      if (wiSel && wiSel.options) {
+        for (const opt of wiSel.options) {
+          if (opt.selected) snap.worldInfoNames.push((opt.textContent || opt.value || '').trim());
+        }
+      }
+
+      if (ctx) {
+        // Preset prompts
+        const ccs = ctx.chatCompletionSettings;
+        if (ccs && Array.isArray(ccs.prompts)) {
+          for (const pr of ccs.prompts) {
+            if (pr && pr.content && pr.content.trim().length >= 8) {
+              snap.presetPrompts.push({
+                name: pr.name || pr.identifier || '预设条目',
+                identifier: pr.identifier || '',
+                content: pr.content.trim(),
+              });
+            }
+          }
+        }
+        // Character fields
+        const ch = (ctx.characters && ctx.characterId != null) ? ctx.characters[ctx.characterId] : null;
+        if (ch) {
+          snap.charName = ch.name || '';
+          const fields = [
+            ['角色设定', ch.description || ch.data?.description],
+            ['角色性格', ch.personality || ch.data?.personality],
+            ['场景背景', ch.scenario || ch.data?.scenario],
+            ['对话示例', ch.mes_example || ch.data?.mes_example],
+            ['角色系统指令', ch.data?.system_prompt],
+            ['角色后置指令', ch.data?.post_history_instructions],
+          ];
+          for (const [label, val] of fields) {
+            if (val && String(val).trim().length >= 6) {
+              snap.charSnippets.push({ label, content: String(val).trim() });
+            }
+          }
+          const cw = ch.data?.extensions?.world;
+          if (cw && !snap.worldInfoNames.includes(cw)) snap.worldInfoNames.unshift(cw);
+        }
+        // Persona
+        const pDesc = D.getElementById('persona_description');
+        if (pDesc && pDesc.value && pDesc.value.trim()) snap.personaDesc = pDesc.value.trim();
+        snap.personaName = ctx.name1 || 'User';
+
+        // Extension prompts (Third-party plugins!)
+        if (ctx.extensionPrompts && typeof ctx.extensionPrompts === 'object') {
+          for (const [key, obj] of Object.entries(ctx.extensionPrompts)) {
+            const val = obj && typeof obj === 'object' ? obj.value : obj;
+            if (val && String(val).trim().length >= 4) {
+              snap.extPrompts.push({ key, label: prettyPluginName(key), content: String(val).trim() });
+            }
+          }
+        }
+        // Recent chat messages
+        if (Array.isArray(ctx.chat)) {
+          for (let i = Math.max(0, ctx.chat.length - 80); i < ctx.chat.length; i++) {
+            const m = ctx.chat[i];
+            if (m && typeof m.mes === 'string' && m.mes.trim()) {
+              snap.chatSnippets.add(m.mes.trim().slice(0, 60));
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return snap;
+  }
+
+  function extractTextFromContent(content) {
+    if (typeof content === 'string') return content;
+    if (Array.isArray(content)) {
+      return content.map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && part.type === 'text') return part.text || '';
+        if (part && part.type === 'image_url') return '[图片附件]';
+        return JSON.stringify(part);
+      }).join('\n');
+    }
+    if (content && typeof content === 'object') return JSON.stringify(content, null, 2);
+    return String(content || '');
+  }
+
+  function classifyMessage(msg, idx, total, snap) {
+    const role = msg.role || 'system';
+    const text = extractTextFromContent(msg.content);
+    const trimmed = text.trim();
+    const head60 = trimmed.slice(0, 60);
+    const tok = estimateTokens(text);
+
+    // 1. Author's Note exact match
+    if (snap.authorNote && trimmed.includes(snap.authorNote.slice(0, 36))) {
+      return { role, text, tokens: tok, category: 'an', sourceTag: '作者注释 (Author\'s Note)', detail: '深度注入' };
+    }
+    // 2. Third-party extensionPrompts match
+    for (const ep of snap.extPrompts) {
+      const needle = ep.content.slice(0, Math.min(48, ep.content.length));
+      if (needle.length >= 6 && trimmed.includes(needle)) {
+        const isAN = /floating_?prompt|author/i.test(ep.key);
+        return {
+          role, text, tokens: tok,
+          category: isAN ? 'an' : 'plugin',
+          sourceTag: ep.label,
+          detail: `扩展键: ${ep.key}`,
+        };
+      }
+    }
+    // 3. Persona match
+    if (snap.personaDesc && snap.personaDesc.length >= 8 && trimmed.includes(snap.personaDesc.slice(0, 40))) {
+      return { role, text, tokens: tok, category: 'persona', sourceTag: `用户人设 · ${snap.personaName}`, detail: 'Persona' };
+    }
+    // 4. Character Card fields match
+    for (const cs of snap.charSnippets) {
+      const needle = cs.content.slice(0, Math.min(48, cs.content.length));
+      if (needle.length >= 8 && trimmed.includes(needle)) {
+        return { role, text, tokens: tok, category: 'character', sourceTag: `角色卡 · ${snap.charName || '当前角色'}`, detail: cs.label };
+      }
+    }
+    // 5. Preset prompt match
+    for (const pr of snap.presetPrompts) {
+      const needle = pr.content.slice(0, Math.min(48, pr.content.length));
+      if (needle.length >= 8 && trimmed.includes(needle)) {
+        return { role, text, tokens: tok, category: 'preset', sourceTag: `预设 · ${snap.presetName || '当前预设'}`, detail: pr.name };
+      }
+    }
+    // 6. Chat history match
+    if ((role === 'user' || role === 'assistant') && head60 && snap.chatSnippets.has(head60)) {
+      return {
+        role, text, tokens: tok,
+        category: 'history',
+        sourceTag: role === 'user' ? '聊天记录 · 用户发言' : '聊天记录 · AI 历史回复',
+        detail: idx >= total - 2 ? '最新上下文' : `上下文 #${idx + 1}`,
+      };
+    }
+    // 7. World Info heuristics (Lorebook XML / [World Info] / active WI books)
+    if (role === 'system' && snap.worldInfoNames.length && (/world.?info|lorebook|<lore|<world|\[世界|设定集|背景资料/i.test(trimmed) || (idx > 0 && idx < total - 1))) {
+      // Check if it looks like preset system prompt at index 0
+      if (idx === 0) {
+        return { role, text, tokens: tok, category: 'preset', sourceTag: `预设 · ${snap.presetName || '主系统提示词'}`, detail: 'System Prompt' };
+      }
+      return { role, text, tokens: tok, category: 'worldinfo', sourceTag: `世界书 · ${snap.worldInfoNames.slice(0, 2).join(' / ')}`, detail: '动态触发条目' };
+    }
+    // 8. Plugin signature fallback
+    if (/<table|<memory|<status|\[状态栏\]|\[变量\]|<mvu/i.test(trimmed)) {
+      return { role, text, tokens: tok, category: 'plugin', sourceTag: '插件 · 状态栏/记忆注入', detail: '内容特征识别' };
+    }
+    if (role === 'system') {
+      return { role, text, tokens: tok, category: 'preset', sourceTag: `预设 / 系统指令`, detail: idx === total - 1 ? '末尾指令 (JB/Post)' : `系统块 #${idx + 1}` };
+    }
+    return {
+      role, text, tokens: tok,
+      category: 'history',
+      sourceTag: role === 'user' ? '用户消息' : 'AI 消息',
+      detail: `消息 #${idx + 1}`,
+    };
+  }
+
+  function createTurnRecord(messages, meta = {}) {
+    const snap = buildSourceSnapshot();
+    const blocks = (Array.isArray(messages) ? messages : []).map((m, i) => classifyMessage(m, i, messages.length, snap));
+    const estPromptTok = blocks.reduce((acc, b) => acc + b.tokens, 0);
+    const rec = {
+      id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: Date.now(),
+      mesId: null,
+      model: meta.model || '未知模型',
+      endpoint: meta.endpoint || '',
+      startedAt: Date.now(),
+      ttftMs: null,
+      totalMs: null,
+      blocks,
+      rawRequestJson: meta.rawRequestJson || '',
+      reasoningText: '',
+      replyText: '',
+      rawResponseText: '',
+      usage: {
+        prompt_tokens: estPromptTok,
+        reasoning_tokens: 0,
+        completion_tokens: 0,
+        cached_tokens: 0,
+        total_tokens: estPromptTok,
+        estimated: true,
+      },
+    };
+    historyRecords.unshift(rec);
+    if (historyRecords.length > MAX_RECORDS) historyRecords.length = MAX_RECORDS;
+    pendingTurn = rec;
+    return rec;
+  }
+
+  function parseChunkObject(obj, rec) {
+    if (!obj || typeof obj !== 'object') return;
+    // OpenAI / DeepSeek / OpenRouter / Gemini OpenAI-compat streaming delta
+    const choices = obj.choices;
+    if (Array.isArray(choices) && choices.length) {
+      const c = choices[0];
+      const delta = c.delta || c.message || {};
+      const rChunk = delta.reasoning_content || delta.reasoning || delta.thinking || '';
+      if (typeof rChunk === 'string' && rChunk) rec.reasoningText += rChunk;
+      const tChunk = delta.content;
+      if (typeof tChunk === 'string' && tChunk) rec.replyText += tChunk;
+      else if (Array.isArray(tChunk)) {
+        for (const p of tChunk) {
+          if (p && (p.type === 'thinking' || p.thought)) rec.reasoningText += (p.thinking || p.text || '');
+          else if (p && p.text) rec.replyText += p.text;
+        }
+      }
+    }
+    // Claude Messages API
+    if (obj.type === 'content_block_delta' && obj.delta) {
+      if (obj.delta.type === 'thinking_delta') rec.reasoningText += (obj.delta.thinking || '');
+      else if (obj.delta.type === 'text_delta') rec.replyText += (obj.delta.text || '');
+    }
+    if (Array.isArray(obj.content)) {
+      for (const blk of obj.content) {
+        if (blk && blk.type === 'thinking') rec.reasoningText += (blk.thinking || '');
+        else if (blk && blk.type === 'text') rec.replyText += (blk.text || '');
+      }
+    }
+    // Gemini Native candidates
+    if (Array.isArray(obj.candidates) && obj.candidates[0]?.content?.parts) {
+      for (const part of obj.candidates[0].content.parts) {
+        if (!part || !part.text) continue;
+        if (part.thought === true) rec.reasoningText += part.text;
+        else rec.replyText += part.text;
+      }
+    }
+    // Usage metadata
+    const u = obj.usage || obj.usageMetadata;
+    if (u && typeof u === 'object') {
+      const pTok = u.prompt_tokens ?? u.input_tokens ?? u.promptTokenCount;
+      const cTok = u.completion_tokens ?? u.output_tokens ?? u.candidatesTokenCount;
+      const rTok = u.completion_tokens_details?.reasoning_tokens ?? u.reasoning_tokens ?? u.thoughtsTokenCount ?? u.thoughts_token_count;
+      const cacheTok = u.prompt_tokens_details?.cached_tokens ?? u.cachedContentTokenCount ?? u.cache_read_input_tokens ?? 0;
+      const tTok = u.total_tokens ?? u.totalTokenCount;
+      if (typeof pTok === 'number') rec.usage.prompt_tokens = pTok;
+      if (typeof cTok === 'number') rec.usage.completion_tokens = cTok;
+      if (typeof rTok === 'number') rec.usage.reasoning_tokens = rTok;
+      if (typeof cacheTok === 'number') rec.usage.cached_tokens = cacheTok;
+      if (typeof tTok === 'number') rec.usage.total_tokens = tTok;
+      else if (typeof pTok === 'number' && typeof cTok === 'number') {
+        rec.usage.total_tokens = pTok + cTok + (typeof rTok === 'number' && cTok < rTok ? rTok : 0);
+      }
+      rec.usage.estimated = false;
+    }
+  }
+
+  function finalizeTurnRecord(rec) {
+    if (!rec) return;
+    rec.totalMs = Date.now() - rec.startedAt;
+    // Also split inline <think>...</think> or <thinking>...</thinking> if reasoningText was empty
+    if (!rec.reasoningText && rec.replyText) {
+      const m = rec.replyText.match(/<(think|thinking|thought)>([\s\S]*?)<\/\1>/i);
+      if (m) {
+        rec.reasoningText = m[2].trim();
+      }
+    }
+    if (rec.usage.estimated) {
+      const rTok = estimateTokens(rec.reasoningText);
+      const cTok = estimateTokens(rec.replyText);
+      rec.usage.reasoning_tokens = rTok;
+      rec.usage.completion_tokens = cTok;
+      rec.usage.total_tokens = rec.usage.prompt_tokens + rTok + cTok;
+    } else if (!rec.usage.reasoning_tokens && rec.reasoningText) {
+      rec.usage.reasoning_tokens = estimateTokens(rec.reasoningText);
+    }
+  }
+
+  // Non-destructive fetch wrapper to capture exact request + full raw SSE/JSON response
+  function installFetchHook() {
+    if (P.__lensFetchHooked) return;
+    origFetch = P.fetch.bind(P);
+    P.__lensFetchHooked = true;
+    P.fetch = async function lensWrappedFetch(input, init) {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      const isGenApi = /\/api\/backends\/(chat-completions|text-completions)\/generate/i.test(url) || /\/generate\b/i.test(url);
+
+      let rec = null;
+      if (!dead && isGenApi && init && typeof init.body === 'string') {
+        try {
+          const parsed = JSON.parse(init.body);
+          if (Array.isArray(parsed.messages)) {
+            rec = createTurnRecord(parsed.messages, {
+              model: parsed.model || parsed.custom_model_id || parsed.chat_completion_source || 'API 模型',
+              endpoint: url,
+              rawRequestJson: JSON.stringify(parsed, null, 2),
+            });
+          } else if (typeof parsed.prompt === 'string') {
+            rec = createTurnRecord([{ role: 'system', content: parsed.prompt }], {
+              model: parsed.model || 'Text Completion',
+              endpoint: url,
+              rawRequestJson: JSON.stringify(parsed, null, 2),
+            });
+          }
+        } catch (_) {}
+      }
+
+      const resp = await origFetch(input, init);
+      if (!rec || !resp || typeof resp.clone !== 'function') return resp;
+
+      // Tap cloned response asynchronously without slowing down ST streaming
+      try {
+        const cloned = resp.clone();
+        const ct = (cloned.headers && cloned.headers.get('content-type')) || '';
+        (async () => {
+          try {
+            if (ct.includes('text/event-stream') || cloned.body) {
+              const reader = cloned.body.getReader();
+              const dec = new TextDecoder('utf-8');
+              let sseBuf = '';
+              let rawAcc = '';
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (rec.ttftMs === null) rec.ttftMs = Date.now() - rec.startedAt;
+                const chunk = dec.decode(value, { stream: true });
+                rawAcc += chunk;
+                sseBuf += chunk;
+                const lines = sseBuf.split(/\r?\n/);
+                sseBuf = lines.pop() || '';
+                for (const line of lines) {
+                  const s = line.trim();
+                  if (!s || s === 'data: [DONE]') continue;
+                  const payload = s.startsWith('data:') ? s.slice(5).trim() : s;
+                  if (payload.startsWith('{')) {
+                    try { parseChunkObject(JSON.parse(payload), rec); } catch (_) {}
+                  }
+                }
+              }
+              if (sseBuf.trim().startsWith('{')) {
+                try { parseChunkObject(JSON.parse(sseBuf.trim()), rec); } catch (_) {}
+              }
+              rec.rawResponseText = rawAcc.slice(0, 120000);
+              finalizeTurnRecord(rec);
+            } else {
+              const text = await cloned.text();
+              rec.ttftMs = Date.now() - rec.startedAt;
+              rec.rawResponseText = text.slice(0, 120000);
+              try { parseChunkObject(JSON.parse(text), rec); } catch (_) {}
+              finalizeTurnRecord(rec);
+            }
+          } catch (_) {
+            finalizeTurnRecord(rec);
+          }
+        })();
+      } catch (_) {}
+
+      return resp;
+    };
+  }
+
+  // Also hook ST events for reliability and mesId binding
+  const ctx = getSTContext();
+  const boundEvents = [];
+  if (ctx && ctx.eventSource && ctx.eventTypes) {
+    const onPromptReady = (eventData) => {
+      if (dead || !eventData || !Array.isArray(eventData.chat)) return;
+      // Avoid duplicating if fetch already created one within 500ms
+      if (pendingTurn && Date.now() - pendingTurn.startedAt < 500 && pendingTurn.blocks.length === eventData.chat.length) return;
+      createTurnRecord(eventData.chat, {
+        model: eventData.model || 'Chat Completion',
+        endpoint: 'CHAT_COMPLETION_PROMPT_READY',
+        rawRequestJson: JSON.stringify(eventData.chat, null, 2),
+      });
+    };
+    const onMesReceived = (mesId) => {
+      if (dead) return;
+      const target = pendingTurn || historyRecords[0];
+      if (!target) return;
+      if (typeof mesId === 'number') target.mesId = mesId;
+      else if (ctx && Array.isArray(ctx.chat)) target.mesId = ctx.chat.length - 1;
+      // Backfill reasoning/mes from ST chat object if proxy didn't stream JSON cleanly
+      const m = (ctx && Array.isArray(ctx.chat) && target.mesId != null) ? ctx.chat[target.mesId] : null;
+      if (m) {
+        if (!target.replyText && typeof m.mes === 'string') target.replyText = m.mes;
+        if (!target.reasoningText && m.extra && typeof m.extra.reasoning === 'string') target.reasoningText = m.extra.reasoning;
+        finalizeTurnRecord(target);
+      }
+    };
+    const bindEv = (name, fn) => {
+      const ev = ctx.eventTypes[name];
+      if (ev) { ctx.eventSource.on(ev, fn); boundEvents.push([ev, fn]); }
+    };
+    bindEv('CHAT_COMPLETION_PROMPT_READY', onPromptReady);
+    bindEv('MESSAGE_RECEIVED', onMesReceived);
+  }
+
+  installFetchHook();
+
+  function getRecordForState(state = {}) {
+    if (state && typeof state.mesId === 'number' && state.mesId >= 0) {
+      const found = historyRecords.find((r) => r.mesId === state.mesId);
+      if (found) return found;
+    }
+    return historyRecords[0] || null;
+  }
+
+  function renderPanel(container, state = {}) {
+    let subTab = state.subTab === 'response' ? 'response' : 'prompt';
+    let selectedTurnId = (getRecordForState(state) || {}).id || '';
+    let searchKw = '';
+    let catFilter = 'all';
+    let onlyHits = false;
+    let showRawJson = false;
+
+    const CATS = [
+      { id: 'all', name: '全部' },
+      { id: 'preset', name: '预设' },
+      { id: 'character', name: '角色卡' },
+      { id: 'worldinfo', name: '世界书' },
+      { id: 'plugin', name: '插件' },
+      { id: 'persona', name: '人设' },
+      { id: 'an', name: '作者注释' },
+      { id: 'history', name: '历史' },
+    ];
+
+    const paint = () => {
+      const rec = historyRecords.find((r) => r.id === selectedTurnId) || historyRecords[0] || null;
+      if (rec) selectedTurnId = rec.id;
+
+      // Also check current message directly from ST chat if no live turn captured yet
+      const ctxNow = getSTContext();
+      const fallbackMes = (!rec && ctxNow && Array.isArray(ctxNow.chat) && ctxNow.chat.length)
+        ? ctxNow.chat[typeof state.mesId === 'number' && ctxNow.chat[state.mesId] ? state.mesId : ctxNow.chat.length - 1]
+        : null;
+
+      let bodyHtml = '';
+      if (!rec) {
+        bodyHtml = `
+          <div class="ws-card">
+            <div style="font-weight:600;color:#fff;margin-bottom:6px;">尚未捕获到本轮请求数据</div>
+            <div style="font-size:12px;color:var(--lens-muted);line-height:1.6;">
+              在聊天页发送一条消息或点一次「↻ 重说」，透镜就会自动记录完整的发送提示词、各来源插件归属、原生思维链与全部 Token 消耗。
+            </div>
+            ${fallbackMes ? `
+              <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--lens-edge);">
+                <div class="ws-sub" style="margin-bottom:4px;">当前楼层酒馆存档原文预览（不受正则隐藏影响）：</div>
+                ${fallbackMes.extra?.reasoning ? `<div class="ws-code" style="margin-bottom:6px;border-left:2px solid var(--lens-accent-hi);">${escHtml(fallbackMes.extra.reasoning)}</div>` : ''}
+                <div class="ws-code">${escHtml(fallbackMes.mes || '（空）')}</div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      } else if (subTab === 'prompt') {
+        const kw = searchKw.trim();
+        let totalHits = 0;
+        const renderedBlocks = [];
+        for (let i = 0; i < rec.blocks.length; i++) {
+          const b = rec.blocks[i];
+          if (catFilter !== 'all' && b.category !== catFilter) continue;
+          const hl = highlightText(b.text, kw);
+          totalHits += hl.hits;
+          if (kw && onlyHits && hl.hits === 0) continue;
+          renderedBlocks.push({ b, i, hl });
+        }
+
+        bodyHtml = `
+          <div class="ws-row-gap">
+            <input class="ws-inp" id="pi-search" type="text" placeholder="搜索提示词关键词（自动高亮并统计命中）…" value="${escHtml(searchKw)}">
+            ${kw ? `<button type="button" class="ws-btn ${onlyHits ? 'primary' : ''}" id="pi-only-hits" style="flex-shrink:0;">仅看命中</button>` : ''}
+          </div>
+          ${kw ? `<div class="ws-tip">关键词「<strong>${escHtml(kw)}</strong>」共命中 <strong>${totalHits}</strong> 处（${renderedBlocks.length} 个区块）</div>` : ''}
+          <div class="ws-chip-row">
+            ${CATS.map((c) => {
+              const cnt = c.id === 'all' ? rec.blocks.length : rec.blocks.filter((x) => x.category === c.id).length;
+              if (c.id !== 'all' && cnt === 0) return '';
+              return `<button type="button" class="ws-chip ${catFilter === c.id ? 'active' : ''}" data-cat="${c.id}">${c.name} (${cnt})</button>`;
+            }).join('')}
+          </div>
+          <div class="ws-row-gap" style="justify-content:space-between;align-items:center;">
+            <span class="ws-sub">模型: ${escHtml(rec.model)} · 共 ${rec.blocks.length} 块 · 约 ${rec.usage.prompt_tokens} tok</span>
+            <button type="button" class="ws-mini-pill" id="pi-copy-prompt">复制全部提示词</button>
+          </div>
+          <div class="ws-stack">
+            ${renderedBlocks.length ? renderedBlocks.map(({ b, i, hl }) => `
+              <div class="ws-prompt-blk cat-${b.category}">
+                <div class="ws-pblk-head">
+                  <span class="ws-src-badge cat-${b.category}">${escHtml(b.sourceTag)}</span>
+                  <span class="ws-sub">${escHtml(b.role)} · ${escHtml(b.detail)} · ${b.tokens} tok${hl.hits ? ` · 命中 ${hl.hits}` : ''}</span>
+                </div>
+                <div class="ws-pblk-body">${hl.html}</div>
+              </div>
+            `).join('') : '<div class="ws-empty">当前筛选条件下没有匹配的提示词区块</div>'}
+          </div>
+        `;
+      } else {
+        const u = rec.usage;
+        const speedInfo = [
+          rec.ttftMs != null ? `首字 ${(rec.ttftMs / 1000).toFixed(2)}s` : '',
+          rec.totalMs != null ? `总耗时 ${(rec.totalMs / 1000).toFixed(2)}s` : '',
+          u.cached_tokens ? `缓存命中 ${u.cached_tokens} tok` : '',
+        ].filter(Boolean).join(' · ');
+
+        bodyHtml = `
+          <div class="ws-tok-grid">
+            <div class="ws-tok-box"><div class="ws-tok-k">输入 Prompt</div><div class="ws-tok-v">${u.prompt_tokens}</div></div>
+            <div class="ws-tok-box"><div class="ws-tok-k">原生思维链 CoT</div><div class="ws-tok-v" style="color:#c4b0ff;">${u.reasoning_tokens}</div></div>
+            <div class="ws-tok-box"><div class="ws-tok-k">正文回复</div><div class="ws-tok-v" style="color:#86efac;">${u.completion_tokens}</div></div>
+            <div class="ws-tok-box"><div class="ws-tok-k">总计 Token${u.estimated ? ' (估)' : ''}</div><div class="ws-tok-v">${u.total_tokens}</div></div>
+          </div>
+          ${speedInfo ? `<div class="ws-sub" style="text-align:center;">${escHtml(speedInfo)} · ${escHtml(rec.model)}</div>` : ''}
+
+          <div class="ws-sec-head">
+            <span>🧠 原生思维链 (Native Reasoning / CoT)</span>
+            <button type="button" class="ws-mini-pill" id="pi-copy-cot">复制思维链</button>
+          </div>
+          <div class="ws-code" style="border-left:2.5px solid var(--lens-accent-hi);">${escHtml(rec.reasoningText || '（本轮 API 未返回独立原生思维链，或模型未开启思考模式）')}</div>
+
+          <div class="ws-sec-head">
+            <span>📄 AI 原始输出正文（未经正则修改/隐藏）</span>
+            <button type="button" class="ws-mini-pill" id="pi-copy-reply">复制原文</button>
+          </div>
+          <div class="ws-code">${escHtml(rec.replyText || '（等待回复完成或流式数据为空）')}</div>
+
+          <div class="ws-sec-head">
+            <span>🔍 底层 API 原始响应流 (SSE / JSON)</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="ws-mini-pill" id="pi-toggle-raw">${showRawJson ? '收起' : '展开查看'}</button>
+              <button type="button" class="ws-mini-pill" id="pi-copy-raw">复制原始包</button>
+            </div>
+          </div>
+          ${showRawJson ? `<div class="ws-code" style="max-height:260px;">${escHtml(rec.rawResponseText || '（无原始流记录）')}</div>` : ''}
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="ws-seg-2">
+          <button type="button" class="ws-seg-btn ${subTab === 'prompt' ? 'active' : ''}" data-st="prompt">② 本轮发送提示词</button>
+          <button type="button" class="ws-seg-btn ${subTab === 'response' ? 'active' : ''}" data-st="response">③ AI 原始回复 & Token</button>
+        </div>
+        ${historyRecords.length > 1 ? `
+          <select class="ws-sel" id="pi-turn-sel">
+            ${historyRecords.map((r, idx) => {
+              const t = new Date(r.timestamp);
+              const ts = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}:${String(t.getSeconds()).padStart(2, '0')}`;
+              return `<option value="${r.id}" ${r.id === selectedTurnId ? 'selected' : ''}>#${idx + 1} [${ts}] ${r.mesId != null ? `第 ${r.mesId} 楼 · ` : ''}${r.model} (${r.usage.total_tokens} tok)</option>`;
+            }).join('')}
+          </select>
+        ` : ''}
+        ${bodyHtml}
+      `;
+
+      container.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', () => { subTab = b.getAttribute('data-st'); paint(); }));
+      const turnSel = container.querySelector('#pi-turn-sel');
+      if (turnSel) turnSel.addEventListener('change', () => { selectedTurnId = turnSel.value; paint(); });
+
+      const sInp = container.querySelector('#pi-search');
+      if (sInp) {
+        sInp.addEventListener('input', () => {
+          searchKw = sInp.value;
+          const pos = sInp.selectionStart;
+          paint();
+          const nxt = container.querySelector('#pi-search');
+          if (nxt) { nxt.focus(); try { nxt.setSelectionRange(pos, pos); } catch (_) {} }
+        });
+      }
+      const oh = container.querySelector('#pi-only-hits');
+      if (oh) oh.addEventListener('click', () => { onlyHits = !onlyHits; paint(); });
+      container.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => { catFilter = b.getAttribute('data-cat'); paint(); }));
+
+      const cpPrompt = container.querySelector('#pi-copy-prompt');
+      if (cpPrompt && rec) cpPrompt.addEventListener('click', () => copyText(rec.rawRequestJson || JSON.stringify(rec.blocks, null, 2), '已复制本轮完整提示词'));
+      const cpCot = container.querySelector('#pi-copy-cot');
+      if (cpCot && rec) cpCot.addEventListener('click', () => copyText(rec.reasoningText, '已复制原生思维链'));
+      const cpRep = container.querySelector('#pi-copy-reply');
+      if (cpRep && rec) cpRep.addEventListener('click', () => copyText(rec.replyText, '已复制 AI 原始回复'));
+      const tgRaw = container.querySelector('#pi-toggle-raw');
+      if (tgRaw) tgRaw.addEventListener('click', () => { showRawJson = !showRawJson; paint(); });
+      const cpRaw = container.querySelector('#pi-copy-raw');
+      if (cpRaw && rec) cpRaw.addEventListener('click', () => copyText(rec.rawResponseText, '已复制底层 API 原始响应'));
+    };
+
+    paint();
+  }
+
+  function destroy() {
+    dead = true;
+    if (ctx && ctx.eventSource) {
+      boundEvents.forEach(([ev, fn]) => { try { ctx.eventSource.removeListener(ev, fn); } catch (_) {} });
+    }
+  }
+
+  return { destroy, renderPanel, getHistory: () => historyRecords };
+}
