@@ -6,14 +6,14 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.4.0';
+export const CURRENT_VERSION = '2.4.1';
 
 const STORAGE_KEY = 'lens_os_update_prefs_v1';
 const CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 小时冷却
 
 export const CHANGELOG = [
   {
-    version: '2.4.0',
+    version: '2.4.1',
     date: '2026-12-18',
     title: '纯净首页 · 角色卡自由行列布局 · Mufy 速通 · 更新推送',
     items: [
