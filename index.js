@@ -1,9 +1,9 @@
 /* =========================================================================
  * 透镜前端重构插件 (Lens OS) v2.7.0 — SillyTavern 原生扩展插件入口（极速懒加载架构）
  * 整合：沉浸暗幕主题 + 透镜全局脚本 + 原版 ☰ 中控台 + 预设悬浮窗 + 楼层折叠胶囊 + 纯净首页角色卡中心
- * 工坊 01~06（按需懒加载，不拖慢启动）：
- *   01 新手 & 平台迁移保姆指南 · 02 API 连接与对话预设快切（提示词透视已内置聊天底栏 Token） · 03 智能导入与内置预设
- *   04 酒馆菜单自选 · 05 插件美化与 AI 文档 · 06 版本更新与一键升级
+ * 工坊 01~07（按需懒加载，不拖慢启动）：
+ *   01 新手 & 平台迁移保姆指南 · 02 提示词透视与 AI 原始回复 · 03 智能导入与内置预设
+ *   04 资产绑定与批量清理 · 05 酒馆菜单自选 · 06 插件美化与 AI 文档 · 07 版本更新与一键升级
  * ========================================================================= */
 import {
   getHostWindow,
@@ -45,7 +45,7 @@ function mountExtensionsSettingsCard(openWorkshop, ensureUpdateChecker) {
     <div class="inline-drawer-content">
       <div class="lens-ext-panel">
         <div class="lens-ext-meta">
-          <span class="lens-ext-tagline">沉浸暗幕 · ☰ 中控台 · 预设悬浮窗 · 纯净首页 · 工坊 01~06</span>
+          <span class="lens-ext-tagline">沉浸暗幕 · ☰ 中控台 · 预设悬浮窗 · 纯净首页 · 工坊 01~07</span>
           <span class="lens-ext-ver">v${CURRENT_VERSION}</span>
         </div>
         <button type="button" class="lens-ext-btn lens-ext-btn-hero" id="lens-ext-open-ws">
@@ -55,7 +55,7 @@ function mountExtensionsSettingsCard(openWorkshop, ensureUpdateChecker) {
         <div class="lens-ext-grid">
           <button type="button" class="lens-ext-btn" id="lens-ext-open-guide">📖 新手与迁移指南</button>
           <button type="button" class="lens-ext-btn" id="lens-ext-open-imp">📥 导入 &amp; 内置预设</button>
-          <button type="button" class="lens-ext-btn" id="lens-ext-open-api">⚡ API 与对话预设</button>
+          <button type="button" class="lens-ext-btn" id="lens-ext-open-assets">🗂️ 绑定与批量清理</button>
           <button type="button" class="lens-ext-btn" id="lens-ext-open-theme">🎨 插件皮肤与文档</button>
           <button type="button" class="lens-ext-btn" id="lens-ext-open-upd">📋 更新日志与设置</button>
           <button type="button" class="lens-ext-btn lens-ext-btn-accent" id="lens-ext-update-now">⚡ 一键更新插件</button>
@@ -68,7 +68,7 @@ function mountExtensionsSettingsCard(openWorkshop, ensureUpdateChecker) {
 
   wrapper.querySelector('#lens-ext-open-ws').addEventListener('click', () => openWorkshop('home'));
   wrapper.querySelector('#lens-ext-open-guide').addEventListener('click', () => openWorkshop('guide'));
-  wrapper.querySelector('#lens-ext-open-api').addEventListener('click', () => openWorkshop('apiHub'));
+  wrapper.querySelector('#lens-ext-open-assets').addEventListener('click', () => openWorkshop('assets'));
   wrapper.querySelector('#lens-ext-open-theme').addEventListener('click', () => openWorkshop('theme'));
   wrapper.querySelector('#lens-ext-open-imp').addEventListener('click', () => openWorkshop('importer'));
   wrapper.querySelector('#lens-ext-open-upd').addEventListener('click', () => openWorkshop('updates'));
@@ -123,9 +123,9 @@ function bootLensOS() {
       homeHub: null,
       presetFloat: null,
       menuCustomizer: null,
-      apiPresetHub: null,
       promptInspector: null,
       smartImporter: null,
+      assetManager: null,
       newbieGuide: null,
       themeStudio,
       updateChecker: null,
@@ -135,8 +135,8 @@ function bootLensOS() {
       workshop: null,
       newbieGuide: null,
       smartImporter: null,
+      assetManager: null,
       updateChecker: null,
-      apiPresetHub: null,
       menuCustomizer: null,
       promptInspector: null,
     };
@@ -167,6 +167,10 @@ function bootLensOS() {
       const m = await import('./modules/smart-importer.js');
       return m.initSmartImporter();
     });
+    const ensureAssetManager = () => ensureModule('assetManager', async () => {
+      const m = await import('./modules/asset-manager.js');
+      return m.initAssetManager();
+    });
     const ensureUpdateChecker = () => ensureModule('updateChecker', async () => {
       const m = await import('./modules/update-checker.js');
       return m.initUpdateChecker();
@@ -175,23 +179,18 @@ function bootLensOS() {
       const m = await import('./modules/menu-customizer.js');
       return m.initMenuCustomizer();
     });
-    const ensureApiPresetHub = () => ensureModule('apiPresetHub', async () => {
-      const m = await import('./modules/api-preset-hub.js');
-      return m.initApiPresetHub();
-    });
     const ensurePromptInspector = () => ensureModule('promptInspector', async () => {
       const m = await import('./modules/prompt-inspector.js');
-      const inst = m.initPromptInspector();
-      if (P.__lensOS && inst && typeof inst.openModal === 'function') P.__lensOS.openInspector = inst.openModal;
-      return inst;
+      return m.initPromptInspector();
     });
 
     modules.ensure = {
       guide: ensureNewbieGuide,
       importer: ensureSmartImporter,
+      assets: ensureAssetManager,
       updates: ensureUpdateChecker,
       menus: ensureMenuCustomizer,
-      apiHub: ensureApiPresetHub,
+      inspector: ensurePromptInspector,
     };
 
     let workshopInst = null;
@@ -229,10 +228,6 @@ function bootLensOS() {
       registerShadowRoot,
       openWorkshop,
       closeWorkshop,
-      openInspector: async (state = {}) => {
-        const pi = await ensurePromptInspector();
-        if (pi && typeof pi.openModal === 'function') pi.openModal(state);
-      },
       updateChecker: null,
       modules,
     };
@@ -263,9 +258,13 @@ function bootLensOS() {
       }, 1500);
     }
 
-    // 4. 更新检测延后至页面稳定空闲后静默加载（完全不与酒馆启动争抢网络）
+    // 4. 更新检测延后至页面稳定空闲后静默加载；若存在预设正则绑定则静默挂接自动联动
     scheduleIdle(P, () => {
       ensureUpdateChecker();
+      try {
+        const rawBind = P.localStorage.getItem('lens_os_asset_bindings_v1');
+        if (rawBind && rawBind.includes('"presetRegex"')) ensureAssetManager();
+      } catch (_) {}
     }, 4500);
 
     console.log(`[Lens OS v${CURRENT_VERSION}] 透镜前端重构插件已按极速懒加载架构启动。`);

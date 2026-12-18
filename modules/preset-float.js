@@ -9,13 +9,15 @@ import {
   registerShadowRoot,
   unregisterShadowRoot,
 } from './shared.js';
-import { createGuardEngine } from './guard-engine.js';
 
 const PREFS_KEY = 'lens_preset_float_prefs_v3';
 const LEGACY_PREFS_KEY_V2 = 'lens_preset_float_prefs_v2';
 const LEGACY_PREFS_KEY = 'lens_preset_float_prefs_v1';
 const SCHEMES_KEY = 'lens_preset_custom_schemes_v1';
 const FAB_POS_KEY = 'lens_preset_fab_pos_v1';
+const FETCH_MARK = '__lensThinkGuardFetchV1__';
+const CHAT_ENDPOINT_RX = /(?:\/api\/backends\/(?:chat-completions|text-completions)\/generate|\/chat\/completions|(?:\/api)?\/v1\/responses|:(?:streamG|g)enerateContent)(?:\?|$)/;
+const NATIVE_THINK_FORBID_HEADER = 'SPECIAL INSTRUCTION: silently thinking token budget: NONE. SKIP silently thinking.';
 
 // 8 款纯透明无底框独立悬浮图标（与预览图 1:1 一致）
 const FAB_ICONS = [
@@ -104,17 +106,6 @@ const DUAL_RP_MODES = {
 // 喵预设核心条目定义（同时支持 UUID 精确匹配与名称关键词模糊兜底，已同步适配 喵-v10-卡面驱动缝合版）
 const MIAO_GROUPS = [
   {
-    key: 'cardDrive',
-    label: '卡面驱动（4选1）',
-    exclusive: true,
-    options: [
-      { label: '⏸️ 停驻当下', id: '984dc25d-07a9-5727-b49c-ea0d9de92243', match: '选-卡面驱动·停驻当下' },
-      { label: '🌱 设定造戏', id: '7a267bfd-d034-58a6-8ff1-c6a0891b5e3a', match: '选-卡面驱动·设定造戏' },
-      { label: '🧭 主线伏笔', id: '1d18b34c-fa33-5157-8cd4-c21ec392964f', match: '选-卡面驱动·主线伏笔' },
-      { label: '🔥 矛盾挑事', id: 'deb7b740-c93b-5518-b386-855e018badb0', match: '选-卡面驱动·矛盾挑事' },
-    ],
-  },
-  {
     key: 'wordCount',
     label: '字数',
     exclusive: true,
@@ -157,18 +148,32 @@ const MIAO_GROUPS = [
     ],
   },
   {
+    key: 'cardDrive',
+    label: '卡面驱动（4选1）',
+    exclusive: true,
+    options: [
+      { label: '⏸️ 停驻当下', id: '984dc25d-07a9-5727-b49c-ea0d9de92243', match: '选-卡面驱动·停驻当下' },
+      { label: '🌱 设定造戏', id: '7a267bfd-d034-58a6-8ff1-c6a0891b5e3a', match: '选-卡面驱动·设定造戏' },
+      { label: '🧭 主线伏笔', id: '1d18b34c-fa33-5157-8cd4-c21ec392964f', match: '选-卡面驱动·主线伏笔' },
+      { label: '🔥 矛盾挑事', id: 'deb7b740-c93b-5518-b386-855e018badb0', match: '选-卡面驱动·矛盾挑事' },
+    ],
+  },
+  {
     key: 'psych',
-    label: '心理 & 推演',
-    exclusive: false,
-    subGroups: [
-      [
-        { label: '外显白描', id: '3bbf1ee0-6ce5-5ce4-9e73-d4d7a22fa93c', match: '选-心理·纯外显白描' },
-        { label: '克制渗透', id: '8c132bb9-3468-5226-95d5-6e0cdde2476c', match: '选-心理·克制渗透' },
-      ],
-      [
-        { label: '标准推演', id: 'a2bec3b3-30f5-53dc-aa8c-969a3a0d8149', match: '选-标准推演' },
-        { label: '极简省Tok', id: '79f7805d-e32f-5ace-9354-376a1718f04e', match: '选-极简推演' },
-      ],
+    label: '心理',
+    exclusive: true,
+    options: [
+      { label: '外显白描', id: '3bbf1ee0-6ce5-5ce4-9e73-d4d7a22fa93c', match: '选-心理·纯外显白描' },
+      { label: '克制渗透', id: '8c132bb9-3468-5226-95d5-6e0cdde2476c', match: '选-心理·克制渗透' },
+    ],
+  },
+  {
+    key: 'cot',
+    label: '思维链',
+    exclusive: true,
+    options: [
+      { label: '标准推演', id: 'a2bec3b3-30f5-53dc-aa8c-969a3a0d8149', match: '选-标准推演' },
+      { label: '极简省Tok', id: '79f7805d-e32f-5ace-9354-376a1718f04e', match: '选-极简推演' },
     ],
   },
 ];
@@ -603,9 +608,9 @@ const PANEL_SHADOW_CSS = `
   .tabs {
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 3px;
-    margin: 8px 10px 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin: 8px 12px 6px;
     padding: 3px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.055);
@@ -613,17 +618,14 @@ const PANEL_SHADOW_CSS = `
   }
   .tab {
     height: 29px;
-    padding: 0 3px;
     border: none;
     border-radius: 999px;
     background: transparent;
     color: rgba(196, 198, 220, 0.8);
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .tab.active {
     background: linear-gradient(95deg, #8668eb, #7357db);
@@ -635,12 +637,17 @@ const PANEL_SHADOW_CSS = `
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    padding: 3px 12px 16px;
+    padding: 3px 12px 18px;
     display: flex;
     flex-direction: column;
     gap: 9px;
+  }
+  /* 关键修复：禁止 iOS/Safari Flexbox 压缩滚动子项，彻底根治条目分组压扁与文字截断 */
+  .scroll > * {
+    flex: 0 0 auto;
   }
 
   .card {
@@ -856,17 +863,20 @@ const PANEL_SHADOW_CSS = `
   .inp:focus { border-color: rgba(183, 158, 255, 0.65); }
 
   .grp {
+    flex: 0 0 auto;
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.09);
     background: rgba(255, 255, 255, 0.03);
     overflow: hidden;
   }
   .grp-head {
+    flex: 0 0 auto;
+    min-height: 38px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 10px;
+    padding: 9px 11px;
     background: rgba(255, 255, 255, 0.045);
     cursor: pointer;
   }
@@ -874,11 +884,13 @@ const PANEL_SHADOW_CSS = `
   .grp-cnt { font-size: 10.5px; color: rgba(176, 178, 200, 0.74); font-variant-numeric: tabular-nums; flex-shrink: 0; }
   .grp-body { display: flex; flex-direction: column; border-top: 1px solid rgba(255, 255, 255, 0.06); }
   .erow {
+    flex: 0 0 auto;
+    min-height: 40px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 7px 10px;
+    padding: 8px 11px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   }
   .erow:last-child { border-bottom: none; }
@@ -1008,6 +1020,7 @@ export function initPresetFloat() {
   let entryFilter = 'all';    // 'all' | 'on'
   let searchKw = '';
   let collapsedGroups = new Set();
+  let entriesCollapseInitedFor = '';
   let saveInputOpen = false;
   let saveNameDraft = '';
   let winPos = null;          // { left, top } only after user drags
@@ -1042,15 +1055,245 @@ export function initPresetFloat() {
   }
 
   // =========================================================================
-  // 1. 传输护航引擎（原生思考 / 防路由 / 输入转义 / 防截断，独立第 4 标签页）
+  // 1. 禁止原生思考 Fetch 拦截器（零开销同步直通非聊天请求 + 严格绑定 P）
   // =========================================================================
-  const guardEngine = createGuardEngine(P);
-  guardEngine.onChange(() => {
-    const gp = guardEngine.getPrefs();
-    prefs.nativeThinkingMode = gp.nativeThinkingMode;
-    prefs.forbidEffort = gp.forbidEffort;
-    syncFabAppearance();
-  });
+  function mergeForbidEffortIntoIncludeBody(raw, effort) {
+    const eff = String(effort || 'minimal');
+    const src = typeof raw === 'string' ? raw.trim() : '';
+    if (!src) return JSON.stringify({ reasoning_effort: eff });
+    if (src.startsWith('{')) {
+      try {
+        const obj = JSON.parse(src);
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          obj.reasoning_effort = eff;
+          return JSON.stringify(obj);
+        }
+      } catch (_) {}
+    }
+    if (src.startsWith('[')) return src;
+    const kept = src.split(/\r?\n/).filter((line) => !/^reasoning_effort\s*:/i.test(line));
+    kept.push(`reasoning_effort: ${eff}`);
+    return kept.join('\n');
+  }
+
+  function patchHeaderLine(rawText, mode) {
+    let text = String(rawText ?? '');
+    const bareEffortRx = /^SPECIAL INSTRUCTION:\s*think silently if needed\.\s*(?:EFFORT LEVEL:\s*[0-9.]+\.\s*)?[^\r\n]*[ \t]*(?:\r?\n|$)/gmi;
+    const skipThinkRx = /^SPECIAL INSTRUCTION:\s*silently thinking token budget:\s*NONE\.\s*SKIP silently thinking\.[ \t]*(?:\r?\n|$)/gmi;
+    if (mode === 'forbid') {
+      text = text.replace(bareEffortRx, '');
+      if (!skipThinkRx.test(text)) {
+        text = text ? `${NATIVE_THINK_FORBID_HEADER}\n${text.replace(/^\r?\n/, '')}` : NATIVE_THINK_FORBID_HEADER;
+      }
+      return text;
+    }
+    if (mode === 'allow') {
+      text = text
+        .replace(skipThinkRx, '')
+        .replace(/(?:禁止|关闭|跳过|停止|不许|不要进行)原生思考/g, '保持简明前置构思');
+      return text;
+    }
+    return text;
+  }
+
+  function patchFirstSystemMessage(messages, mode) {
+    if (!Array.isArray(messages) || !messages.length) return;
+    let target = messages.find((m) => m && String(m.role || '').toLowerCase() === 'system');
+    if (!target && mode === 'forbid') {
+      target = { role: 'system', content: NATIVE_THINK_FORBID_HEADER };
+      messages.unshift(target);
+      return;
+    }
+    if (!target) return;
+    if (typeof target.content === 'string') {
+      target.content = patchHeaderLine(target.content, mode);
+    } else if (Array.isArray(target.content)) {
+      const idx = target.content.findIndex((p) => typeof p === 'string' || (p && typeof p.text === 'string'));
+      if (idx >= 0) {
+        const p = target.content[idx];
+        if (typeof p === 'string') target.content[idx] = patchHeaderLine(p, mode);
+        else target.content[idx] = Object.assign({}, p, { text: patchHeaderLine(p.text, mode) });
+      } else if (mode === 'forbid') {
+        target.content = [{ type: 'text', text: NATIVE_THINK_FORBID_HEADER }, ...target.content];
+      }
+    }
+  }
+
+  function transformThinkingPayload(bodyObj) {
+    if (!bodyObj || typeof bodyObj !== 'object' || Array.isArray(bodyObj)) return null;
+    const mode = prefs.nativeThinkingMode;
+    if (mode === 'preset') return null;
+
+    const isGoogleNative = Array.isArray(bodyObj.contents) && bodyObj.contents.length > 0;
+    const hasMessages = Array.isArray(bodyObj.messages) && bodyObj.messages.length > 0;
+    if (!isGoogleNative && !hasMessages) return null;
+
+    const modelName = String(
+      bodyObj.model
+      || bodyObj.custom_model_id
+      || bodyObj.google_model
+      || bodyObj.openai_model
+      || ''
+    ).toLowerCase();
+    const srcLower = String(bodyObj.chat_completion_source || '').toLowerCase();
+    const isStBackend = !isGoogleNative && srcLower !== '';
+    const isGeminiModel = /gemini|argon|hydrogen|carbon|neon|3\.8f|g4|makersuite|vertex/.test(modelName + ' ' + srcLower);
+    const effChoice = prefs.forbidEffort === 'auto' ? 'minimal' : prefs.forbidEffort;
+
+    const cloned = Object.assign({}, bodyObj);
+
+    if (mode === 'forbid') {
+      if (isGoogleNative) {
+        cloned.generationConfig = Object.assign({}, cloned.generationConfig || {});
+        const prevTc = (cloned.generationConfig.thinkingConfig && typeof cloned.generationConfig.thinkingConfig === 'object')
+          ? Object.assign({}, cloned.generationConfig.thinkingConfig)
+          : {};
+        delete prevTc.thinkingBudget;
+        delete prevTc.thinking_budget;
+        delete prevTc.thinkingLevel;
+        delete prevTc.includeThoughts;
+        const levelOnly = /gemini[-_.\s]*(?:[3-9])|argon|hydrogen|carbon|neon/.test(modelName);
+        if (levelOnly) {
+          const canMinimal = /flash/.test(modelName) && prefs.forbidEffort !== 'low';
+          cloned.generationConfig.thinkingConfig = Object.assign(prevTc, {
+            thinkingLevel: canMinimal ? 'minimal' : 'low',
+            includeThoughts: false,
+          });
+        } else {
+          cloned.generationConfig.thinkingConfig = Object.assign(prevTc, {
+            thinkingBudget: /pro/.test(modelName) ? 128 : 0,
+            includeThoughts: false,
+          });
+        }
+        if (cloned.systemInstruction && Array.isArray(cloned.systemInstruction.parts) && cloned.systemInstruction.parts.length) {
+          cloned.systemInstruction = Object.assign({}, cloned.systemInstruction, {
+            parts: cloned.systemInstruction.parts.map((pt, i) => (
+              i === 0 && pt && typeof pt.text === 'string'
+                ? Object.assign({}, pt, { text: patchHeaderLine(pt.text, 'forbid') })
+                : pt
+            )),
+          });
+        } else {
+          cloned.systemInstruction = { parts: [{ text: NATIVE_THINK_FORBID_HEADER }] };
+        }
+      } else {
+        delete cloned.thinking;
+        delete cloned.thinking_budget;
+        delete cloned.thinkingBudget;
+        delete cloned.thinkingConfig;
+        if (isStBackend) {
+          cloned.include_reasoning = false;
+          cloned.request_thoughts = false;
+          cloned.show_thoughts = false;
+          if (isGeminiModel || prefs.forbidEffort !== 'auto') {
+            cloned.reasoning_effort = 'min';
+            if (srcLower === 'custom') {
+              cloned.custom_include_body = mergeForbidEffortIntoIncludeBody(cloned.custom_include_body, effChoice);
+            }
+          }
+        } else if (isGeminiModel || prefs.forbidEffort !== 'auto') {
+          cloned.reasoning_effort = effChoice;
+        }
+        cloned.messages = cloned.messages.map((m) => (m && typeof m === 'object' ? Object.assign({}, m) : m));
+        patchFirstSystemMessage(cloned.messages, 'forbid');
+      }
+      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      lastInterceptInfo = `${nowStr} · ${modelName || srcLower || '对话请求'} · 已禁止原生思考 (${prefs.forbidEffort})`;
+      return cloned;
+    }
+
+    if (mode === 'allow') {
+      if (hasMessages) {
+        cloned.messages = cloned.messages.map((m) => (m && typeof m === 'object' ? Object.assign({}, m) : m));
+        patchFirstSystemMessage(cloned.messages, 'allow');
+      }
+      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      lastInterceptInfo = `${nowStr} · ${modelName || srcLower || '对话请求'} · 已放行原生思考`;
+      return cloned;
+    }
+
+    return null;
+  }
+
+  let origFetch = null;
+  let fetchInstalled = false;
+
+  async function runInterceptedChatFetch(rawFetch, input, init, rawArgs) {
+    try {
+      let bodyStr = null;
+      if (init && typeof init.body === 'string') {
+        bodyStr = init.body;
+      } else if (input && typeof input === 'object' && typeof input.clone === 'function' && (!init || init.body === undefined)) {
+        try { bodyStr = await input.clone().text(); } catch (_) {}
+      }
+      if (!bodyStr || bodyStr.trim()[0] !== '{') {
+        return rawFetch.apply(P, rawArgs);
+      }
+      const parsed = JSON.parse(bodyStr);
+      const nextObj = transformThinkingPayload(parsed);
+      if (!nextObj) {
+        return rawFetch.apply(P, rawArgs);
+      }
+      const nextBody = JSON.stringify(nextObj);
+      if (init && typeof init === 'object') {
+        const nextInit = Object.assign({}, init, { body: nextBody });
+        return rawFetch.call(P, input, nextInit);
+      }
+      if (input && typeof input === 'object' && typeof input.url === 'string') {
+        const hdrs = new P.Headers(input.headers || undefined);
+        hdrs.delete('content-length');
+        return rawFetch.call(P, input.url, {
+          method: input.method || 'POST',
+          headers: hdrs,
+          credentials: input.credentials || 'same-origin',
+          mode: input.mode,
+          signal: input.signal,
+          body: nextBody,
+        });
+      }
+      return rawFetch.call(P, input, { method: 'POST', body: nextBody });
+    } catch (err) {
+      console.warn('[Lens PresetFloat] 思考拦截回退直通:', err);
+      return rawFetch.apply(P, rawArgs);
+    }
+  }
+
+  function installFetchInterceptor() {
+    if (fetchInstalled || typeof P.fetch !== 'function') return;
+    if (P.fetch[FETCH_MARK]) {
+      fetchInstalled = true;
+      return;
+    }
+    const rawFetch = P.fetch;
+    origFetch = rawFetch;
+    const wrapped = function lensThinkingWrappedFetch(input, init) {
+      if (dead || prefs.nativeThinkingMode === 'preset') {
+        return rawFetch.apply(P, arguments);
+      }
+      const url = typeof input === 'string'
+        ? input
+        : (input && typeof input.url === 'string' ? input.url : '');
+      if (!url || !CHAT_ENDPOINT_RX.test(url)) {
+        return rawFetch.apply(P, arguments);
+      }
+      return runInterceptedChatFetch(rawFetch, input, init, arguments);
+    };
+    try {
+      wrapped[FETCH_MARK] = true;
+      P.fetch = wrapped;
+      fetchInstalled = true;
+    } catch (err) {
+      console.warn('[Lens PresetFloat] 挂载 fetch 拦截失败，已安全跳过:', err);
+    }
+  }
+
+  function uninstallFetchInterceptor() {
+    if (origFetch && P.fetch && P.fetch[FETCH_MARK]) {
+      try { P.fetch = origFetch; } catch (_) {}
+      origFetch = null;
+    }
+    fetchInstalled = false;
+  }
 
   // =========================================================================
   // 2. 酒馆预设读写与批量切换引擎
@@ -1279,8 +1522,8 @@ export function initPresetFloat() {
       presetName: curPresetName,
       enabledIds,
       trackedIds: allIds,
-      nativeThinkingMode: guardEngine.getPrefs().nativeThinkingMode,
-      forbidEffort: guardEngine.getPrefs().forbidEffort,
+      nativeThinkingMode: prefs.nativeThinkingMode,
+      forbidEffort: prefs.forbidEffort,
       savedAt: now,
     };
     const idx = customSchemes.findIndex((s) => s.id === entry.id);
@@ -1303,7 +1546,12 @@ export function initPresetFloat() {
         if (setPromptItemEnabled(it, want)) changed++;
       }
     }
-    guardEngine.applySchemeGuardSettings(scheme);
+    if (['forbid', 'preset', 'allow'].includes(scheme.nativeThinkingMode)) {
+      prefs.nativeThinkingMode = scheme.nativeThinkingMode;
+    }
+    if (['auto', 'none', 'minimal', 'low'].includes(scheme.forbidEffort)) {
+      prefs.forbidEffort = scheme.forbidEffort;
+    }
     savePrefs();
     notify(`已载入方案「${scheme.name}」（切换 ${changed} 项）`, 'success');
     P.setTimeout(() => paintModal(), 80);
@@ -1342,8 +1590,7 @@ export function initPresetFloat() {
       if (!preVisible) preloaderGone = true;
     }
     fabBtn.hidden = !prefs.showFab || winOpen || preVisible;
-    const curThinkMode = guardEngine.getPrefs().nativeThinkingMode;
-    fabBtn.setAttribute('data-think', curThinkMode);
+    fabBtn.setAttribute('data-think', prefs.nativeThinkingMode);
     fabBtn.setAttribute('data-badge', prefs.fabShowBadge ? '1' : '0');
 
     const iconObj = FAB_ICONS.find((x) => x.id === prefs.fabIcon) || FAB_ICONS[0];
@@ -1355,7 +1602,7 @@ export function initPresetFloat() {
 
     const dot = fabBtn.querySelector('.lff-dot');
     if (dot) {
-      dot.textContent = curThinkMode === 'forbid' ? '禁' : (curThinkMode === 'allow' ? '思' : '');
+      dot.textContent = prefs.nativeThinkingMode === 'forbid' ? '禁' : (prefs.nativeThinkingMode === 'allow' ? '思' : '');
     }
     const vh = (P.visualViewport && P.visualViewport.height) || P.innerHeight || 700;
     const topPx = Math.round(Math.max(54, Math.min(vh - sz - 80, (vh * fabPos.topPct) / 100)));
@@ -1422,7 +1669,7 @@ export function initPresetFloat() {
   }
 
   function openWindow(tab) {
-    if (tab && ['quick', 'entries', 'presets', 'guard'].includes(tab)) winTab = tab;
+    if (tab && ['quick', 'entries', 'presets'].includes(tab)) winTab = tab;
     winPos = null;
     if (!modalHost) {
       modalHost = D.createElement('div');
@@ -1474,6 +1721,37 @@ export function initPresetFloat() {
               </div>
               <div class="dm-desc">用「他/她」· 抢话承接 · 扮演 User</div>
             </button>
+          </div>
+        </div>
+      `;
+
+      // 2) 原生思考总控卡片
+      const thinkCard = `
+        <div class="card">
+          <div class="sec-row">
+            <span class="sec-title">🧠 原生思考拦截控制</span>
+            <span class="sec-sub">${escHtml(thinkLabelMap[prefs.nativeThinkingMode])}</span>
+          </div>
+          <div class="seg3">
+            <button type="button" class="seg-btn ${prefs.nativeThinkingMode === 'forbid' ? 'forbid-on' : ''}" data-tmode="forbid">🚫 禁止思考</button>
+            <button type="button" class="seg-btn ${prefs.nativeThinkingMode === 'preset' ? 'active' : ''}" data-tmode="preset">跟随预设</button>
+            <button type="button" class="seg-btn ${prefs.nativeThinkingMode === 'allow' ? 'active' : ''}" data-tmode="allow">允许思考</button>
+          </div>
+          ${prefs.nativeThinkingMode === 'forbid' ? `
+            <div class="seg4">
+              ${[['auto', '自动(推荐)'], ['none', 'none'], ['minimal', 'minimal'], ['low', 'low']].map(([v, l]) => `
+                <button type="button" class="seg-btn ${prefs.forbidEffort === v ? 'active' : ''}" data-teff="${v}">${l}</button>
+              `).join('')}
+            </div>
+          ` : ''}
+          <div class="status-line">
+            ${lastInterceptInfo
+              ? `✅ 最近生效：${escHtml(lastInterceptInfo)}`
+              : (prefs.nativeThinkingMode === 'forbid'
+                ? '已开启请求级禁止原生思考：自动下压思考参数并注入 SKIP 跳过思考指令。'
+                : (prefs.nativeThinkingMode === 'allow'
+                  ? '已开启允许原生思考：自动清理预设中的禁思考冲突指令。'
+                  : '当前「跟随预设」直通，不干预思考参数。'))}
           </div>
         </div>
       `;
@@ -1610,8 +1888,12 @@ export function initPresetFloat() {
         `;
       }
 
-      bodyHtml = dualModeCard + schemesCard + miaoCard;
+      bodyHtml = dualModeCard + thinkCard + schemesCard + miaoCard;
     } else if (winTab === 'entries') {
+      if (groups.length > 4 && entriesCollapseInitedFor !== curPresetName) {
+        entriesCollapseInitedFor = curPresetName;
+        collapsedGroups = new Set(groups.map((g) => g.id));
+      }
       const kw = searchKw.trim().toLowerCase();
       let filtered = items;
       if (entryFilter === 'on') filtered = filtered.filter((x) => x.enabled);
@@ -1723,8 +2005,6 @@ export function initPresetFloat() {
           </div>
         </div>
       `;
-    } else if (winTab === 'guard') {
-      bodyHtml = guardEngine.renderGuardTabHtml();
     }
 
     const dragClass = winPos ? 'dragged' : '';
@@ -1735,7 +2015,7 @@ export function initPresetFloat() {
         <section class="win ${dragClass}" id="pf-win" role="dialog" aria-label="透镜预设悬浮窗" style="${posStyle}">
           <div class="head" id="pf-drag">
             <div class="head-l">
-              <div class="head-title"><span>✦ 透镜预设 &amp; 护航悬浮窗</span></div>
+              <div class="head-title"><span>✦ 预设与思考悬浮窗</span></div>
               <div class="head-sub">${escHtml(curPresetName)} · 已开 ${enabledCnt}/${items.length}</div>
             </div>
             <div class="head-r">
@@ -1744,10 +2024,9 @@ export function initPresetFloat() {
             </div>
           </div>
           <div class="tabs">
-            <button type="button" class="tab ${winTab === 'quick' ? 'active' : ''}" data-tab="quick">⚡ 快捷</button>
-            <button type="button" class="tab ${winTab === 'entries' ? 'active' : ''}" data-tab="entries">📋 条目</button>
-            <button type="button" class="tab ${winTab === 'presets' ? 'active' : ''}" data-tab="presets">✨ 预设</button>
-            <button type="button" class="tab ${winTab === 'guard' ? 'active' : ''}" data-tab="guard">🛡️ 护航${guardEngine.countActiveFeatures() ? `·${guardEngine.countActiveFeatures()}` : ''}</button>
+            <button type="button" class="tab ${winTab === 'quick' ? 'active' : ''}" data-tab="quick">⚡ 快捷切换</button>
+            <button type="button" class="tab ${winTab === 'entries' ? 'active' : ''}" data-tab="entries">📋 条目 (${enabledCnt})</button>
+            <button type="button" class="tab ${winTab === 'presets' ? 'active' : ''}" data-tab="presets">✨ 图标与预设</button>
           </div>
           <div class="scroll">${bodyHtml}</div>
         </section>
@@ -1828,9 +2107,21 @@ export function initPresetFloat() {
       });
     });
 
-    if (winTab === 'guard') {
-      guardEngine.bindGuardTabEvents(modalSr, () => paintModal());
-    }
+    modalSr.querySelectorAll('[data-tmode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        prefs.nativeThinkingMode = b.getAttribute('data-tmode');
+        savePrefs();
+        notify(`原生思考已切换为：${thinkLabelMap[prefs.nativeThinkingMode]}`, 'info');
+        paintModal();
+      });
+    });
+    modalSr.querySelectorAll('[data-teff]').forEach((b) => {
+      b.addEventListener('click', () => {
+        prefs.forbidEffort = b.getAttribute('data-teff');
+        savePrefs();
+        paintModal();
+      });
+    });
 
     const saveToggle = modalSr.querySelector('#pf-save-toggle');
     if (saveToggle) {
@@ -2075,7 +2366,7 @@ export function initPresetFloat() {
       P.visualViewport.removeEventListener('scroll', onViewport);
     }
     D.removeEventListener('keydown', onKeyDown);
-    guardEngine.destroy();
+    uninstallFetchInterceptor();
     closeWindow();
     fabBtn.remove();
     fabStyleEl.remove();
@@ -2084,10 +2375,11 @@ export function initPresetFloat() {
     if (P[INSTANCE] && P[INSTANCE].destroy === destroy) delete P[INSTANCE];
   }
 
+  installFetchInterceptor();
   syncFabAppearance();
   mountExtMenuEntry();
 
-  const api = { destroy, open: openWindow, close: closeWindow, getPrefs: () => Object.assign({}, prefs), guard: guardEngine };
+  const api = { destroy, open: openWindow, close: closeWindow, getPrefs: () => Object.assign({}, prefs) };
   P[INSTANCE] = api;
   return api;
 }

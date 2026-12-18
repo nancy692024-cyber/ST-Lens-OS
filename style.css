@@ -1087,49 +1087,9 @@ body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes) > .swipeRi
 }
 
 
-/* 红鸟工具箱风格：AI 回复底部居中微弱低透明度 Token 按钮（点击直看本轮提示词与原文） */
-#chat > .mes[is_user="false"]:not(.smallSysMes):not([type="welcome_prompt"]) > .lens-mes-tok-btn {
-  position: absolute !important;
-  top: auto !important;
-  bottom: 12px !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  z-index: 7 !important;
-  max-width: calc(100% - 168px) !important;
-  padding: 2px 8px !important;
-  margin: 0 !important;
-  border: none !important;
-  outline: none !important;
-  border-radius: 999px !important;
-  background: transparent !important;
-  color: rgba(226, 228, 244, 0.92) !important;
-  opacity: 0.34 !important;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, "SF Pro Text", monospace !important;
-  font-size: 10px !important;
-  font-weight: 400 !important;
-  line-height: 1.4 !important;
-  letter-spacing: 0.02em !important;
-  font-variant-numeric: tabular-nums !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  cursor: pointer !important;
-  user-select: none !important;
-  -webkit-user-select: none !important;
-  -webkit-tap-highlight-color: transparent !important;
-  transition: opacity 0.18s ease, background-color 0.18s ease, color 0.18s ease !important;
-}
-#chat > .mes[is_user="false"]:not(.smallSysMes):not([type="welcome_prompt"]) > .lens-mes-tok-btn:hover,
-#chat > .mes[is_user="false"]:not(.smallSysMes):not([type="welcome_prompt"]) > .lens-mes-tok-btn:active {
-  opacity: 0.86 !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  color: #e4dcff !important;
-}
-
-/* 展开操作条时自动淡出同楼层换页按钮与居中 Token，避免相互遮挡 */
+/* 展开操作条时自动淡出同楼层换页按钮，避免相互遮挡 */
 body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes):has(.mufy-action-dock.is-open) > .swipe_left,
-body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes):has(.mufy-action-dock.is-open) > .swipeRightBlock,
-body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes):has(.mufy-action-dock.is-open) > .lens-mes-tok-btn {
+body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes):has(.mufy-action-dock.is-open) > .swipeRightBlock {
   opacity: 0 !important;
   pointer-events: none !important;
   transition: opacity 0.16s ease;
