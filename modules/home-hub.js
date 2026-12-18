@@ -1363,12 +1363,17 @@ export function initHomeHub() {
       || layoutPanelOpen
       || (activeEl && body.contains(activeEl) && /^(INPUT|TEXTAREA|SELECT)$/i.test(activeEl.tagName))
     );
+    const isRecentTab = store.activeTab === 'recent';
+    wp.classList.toggle('lens-hide-recent', !isRecentTab);
+    body.hidden = isRecentTab;
+
+    const favCharLen = getFavoriteCharacters().length;
     const curCharsSig = store.activeTab === 'chars'
-      ? `${getAllCharacterCards().length}|${store.favChars.length}|${charViewMode}|${selectedCreator}|${selectedTag}`
+      ? `${getAllCharacterCards().length}|${favCharLen}|${charViewMode}|${selectedCreator}|${selectedTag}`
       : store.activeTab;
     const bodyAlreadyMounted = body.childElementCount > 0;
     const shouldRedrawBody = forceBody
-      || !bodyAlreadyMounted
+      || (!isRecentTab && !bodyAlreadyMounted)
       || (store.activeTab !== 'chars' && !userBusyInBody)
       || (store.activeTab === 'chars' && !userBusyInBody && curCharsSig !== lastCharsSig);
     if (shouldRedrawBody) {
@@ -1418,7 +1423,7 @@ export function initHomeHub() {
     const id = node.id || '';
     if (id.startsWith('lens-')) return true;
     const cls = typeof node.className === 'string' ? node.className : '';
-    return /lens-/.test(cls);
+    return /\blens-/.test(cls);
   };
   const observer = new P.MutationObserver((recs) => {
     if (dead) return;
