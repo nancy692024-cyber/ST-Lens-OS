@@ -1,7 +1,7 @@
 # ✦ Lens OS（透镜前端重构插件）美化与皮肤开发文档（发给 AI 专用）
 
 > **使用说明**：请直接把本完整文档发送给任意 AI（如 Gemini / ChatGPT / Claude / DeepSeek），并在末尾补充你想要的风格描述（例如：“请根据这份文档，为我写一套「奶油复古报刊风」或「冰川蓝冷调纯黑风」的自定义 CSS，要求文字高对比、不刺眼、手机端紧凑美观”）。
-> 然后把 AI 输出的 CSS 代码粘贴到 **「✦ 透镜工坊 → ④ 插件美化 → 自定义 CSS 注入框」**，点击 **「保存并立即生效」** 即可完成换肤！
+> 然后把 AI 输出的 CSS 代码粘贴到 **「✦ 透镜工坊 → 06 插件美化 → 自定义 CSS 注入框」**，点击 **「保存并立即生效」** 即可完成换肤！
 
 ---
 
@@ -71,6 +71,9 @@
 | `.lens-tag-chip` / `.lens-tag-chip.active` | 角色标签筛选胶囊 |
 | `.lens-char-card` / `.lens-char-scrim` / `.lens-char-name` | 角色卡双列立绘卡片与底部渐变信息层 |
 | `.lens-creator-row` | 按作者列表的单行作者卡片 |
+| `#lens-layout-panel` / `.lens-lp-pill.active` | 首页角色卡自定义行列布局面板与选项胶囊 |
+| `.lens-pager` / `.lens-pager-btn` | 首页角色卡按行数分页时的底部分页器 |
+| `#lens-update-banner` | 首页顶部版本更新推送横幅 |
 | `.lens-fav-card` / `.lens-fav-card.pinned` | 收藏对话 / 收藏角色列表卡片与置顶态 |
 
 ### 2. 聊天页组件（宿主 DOM）
