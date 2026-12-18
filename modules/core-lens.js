@@ -3314,6 +3314,7 @@ export function initCoreLens() {
           bodyHtml += '<div class="pop-note">当前渠道暂无下拉模型列表，可点底部打开完整 API 设置。</div>';
         }
       } else if (activeApiTab === 'presets') {
+        bodyHtml += '<button type="button" id="open-preset-sidebar-btn" class="pop-item selected" style="justify-content:center;">◧ 打开预设侧边栏（分组 / 条目开关）</button>';
         const pOpts = presetSel ? Array.from(presetSel.options).filter((o) => o.value || o.textContent.trim()) : [];
         if (pOpts.length) {
           bodyHtml += '<div class="pop-list">';
@@ -3393,6 +3394,15 @@ export function initCoreLens() {
           if (inp) {
             triggerSTChange(customInp, inp.value.trim());
             closeAllPopovers();
+          }
+        });
+      }
+      const psBtn = apiShadow.querySelector('#open-preset-sidebar-btn');
+      if (psBtn) {
+        psBtn.addEventListener('click', () => {
+          closeAllPopovers();
+          if (P.__lensPresetSidebarV1 && typeof P.__lensPresetSidebarV1.open === 'function') {
+            P.__lensPresetSidebarV1.open('entries');
           }
         });
       }

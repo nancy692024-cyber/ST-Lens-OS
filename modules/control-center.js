@@ -2640,7 +2640,12 @@ export function initControlCenter() {
       });
       inner.querySelectorAll('[data-open-overlay]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          activeOverlay = btn.getAttribute('data-open-overlay');
+          const ov = btn.getAttribute('data-open-overlay');
+          if (ov === 'preset' && P.__lensPresetSidebarV1 && typeof P.__lensPresetSidebarV1.open === 'function') {
+            P.__lensPresetSidebarV1.open('entries');
+            return;
+          }
+          activeOverlay = ov;
           overlaySearch = '';
           renderOverlay();
         });

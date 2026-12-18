@@ -6,24 +6,33 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.5.6';
+export const CURRENT_VERSION = '2.5.7';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
 
-const STORAGE_KEY = 'lens_os_update_prefs_v3';
-const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却，仓库有任意文件提交都能快速提示
+const STORAGE_KEY = 'lens_os_update_prefs_v4';
+const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却
 
 export const CHANGELOG = [
   {
+    version: '2.5.7',
+    date: '2026-12-18',
+    title: '原生预设页常驻「预设侧边栏」浮标 · 彻底修复更新后残留更新提示',
+    items: [
+      '在酒馆原生「AI 预设」抽屉展开时，右侧自动显示「◧ 预设侧边栏」悬浮标签，点开即可按分组目录快速定位到任意条目、逐条开关、搜索条目或一键切换预设（支持柏宝箱分组、Entry Grouping 以及 ╭── ──╮ 标题分割线自动识别）。',
+      '聊天页底部「✦ 模型 ▾ → 切换预设」与「☰ 中控台 → 总控 → 对话预设」全部打通至同一套预设侧边栏，并取消抽屉强制 z-index，彻底兼容第三方预设侧边栏插件。',
+      '彻底修复「本地已是最新代码仍一直提示更新 / 待刷新」的问题：优先以酒馆真实 Git 状态（isUpToDate）为准，不受 VPN 环境下 GitHub API 403 限流或旧缓存 commit 干扰；已是最新时自动清除红点与横幅。',
+    ],
+  },
+  {
     version: '2.5.6',
     date: '2026-12-18',
-    title: '彻底修复人设面具切换与指令分区 · 新增预设侧边栏 & 修复原生侧栏层级',
+    title: '彻底修复人设面具切换与指令分区 · 新增预设侧边栏',
     items: [
       '彻底修复人设面具识别与切换不刷新问题：改为读取酒馆实时生效人设名与描述精准匹配，点击卡片瞬间点亮紫色选中圆点且不乱跳位置。',
       '面具卡片排版调整：主标题直接显示角色名字，备注以小字胶囊显示在名字旁边。',
-      '新建/编辑面具新增独立「指令区」：界面分区编写更清爽，保存时自动以 [人设指令] 合并写入人设描述并随人设一同注入，卡片中也独立展示指令预览。',
-      '修复酒馆原生/第三方预设侧边栏（如柏宝箱）被抽屉 z-index 遮挡的问题；同时将中控台「对话预设」升级为右侧滑出侧边栏，支持一键切换预设与按分组折叠开关条目。',
+      '新建/编辑面具新增独立「指令区」：界面分区编写更清爽，保存时自动以 [人设指令] 合并写入人设描述并随人设一同注入。',
     ],
   },
   {
@@ -31,19 +40,8 @@ export const CHANGELOG = [
     date: '2026-12-18',
     title: '历史对话重构为侧边栏/悬浮窗双模式 · 修复首页传图重复卡 Bug',
     items: [
-      '重写聊天页右上角 💬 历史对话：默认改为纯黑毛玻璃「右侧滑出侧边栏」，顶部一键可切换为「可拖动精致悬浮窗」（自动记忆偏好）。',
-      '紧凑单行时间线列表一屏可见 5~6 条历史记录，顶部集成「+ 新对话 / 原地存并新开 / 导入 / 原生」，每条支持 ⋮ 重命名、一键收藏到首页、导出与删除。',
-      '修复首页角色卡在上传图片后同时出现「有图 + 无图问号」两张重复卡的 Bug：新增头像防缓存刷新、同内容重复卡自动合并（优先显示带图立绘）、并在详情弹窗提供一键清理残留无图副本按钮。',
-    ],
-  },
-  {
-    version: '2.5.4',
-    date: '2026-12-18',
-    title: '重构顶部历史对话按钮 · 3 项快捷菜单 & 卡片式历史存档页',
-    items: [
-      '点击聊天页右上角 💬 按钮，由原来的原生弹窗升级为精致 3 项暗幕下拉菜单：「保存并开启新对话」、「开启新对话」、「历史保存对话」。',
-      '「保存并开启新对话」支持自定义存档命名与一键收藏到首页后自动开启新对话。',
-      '全新卡片式「历史保存对话」视图：头像 + 标题 + 智能去标签正文预览块 + 消息数与时间，支持搜索、一键切换、⋮ 重命名/导出/删除，并保留「导入」与「原生」入口。',
+      '重写聊天页右上角 💬 历史对话：默认改为纯黑毛玻璃「右侧滑出侧边栏」，顶部一键可切换为「可拖动精致悬浮窗」。',
+      '修复首页角色卡在上传图片后同时出现「有图 + 无图问号」两张重复卡的 Bug，支持一键清理残留旧副本。',
     ],
   },
   {
@@ -51,39 +49,8 @@ export const CHANGELOG = [
     date: '2026-12-18',
     title: '修复角色详情关闭按钮 · 全文件级实时更新检测提醒',
     items: [
-      '修复角色卡详情弹窗右上角「×」关闭按钮被封面渐变遮罩挡住导致点击无反应的问题。',
-      '升级更新检测引擎为「文件级实时追踪」：除了对比版本号，还同时比对本地 Git Commit 与 GitHub 仓库最新提交，只要仓库有任意文件更新（即使未改版本号）也会立即弹出首页横幅、红点与提示通知。',
-      '自动检测冷却由 6 小时缩短为 3 分钟，并支持切回页面时静默检查，点击一键更新即可原地拉取最新文件。',
-    ],
-  },
-  {
-    version: '2.5.2',
-    date: '2026-12-18',
-    title: '自绘暗幕排序菜单 · 收窄首页边距 · 消除后台无效重绘',
-    items: [
-      '将首页角色卡「最新添加」排序下拉框重构为自绘暗幕毛玻璃菜单，彻底解决手机端点击闪退问题。',
-      '优化首页 MutationObserver 与更新横幅缓存机制：展开布局/排序面板或输入搜索时不再被后台定时检测打断重绘。',
-      '收窄首页左右留白边距，去除 #chat 与欢迎面板双重叠加内边距，卡片画面更舒展贴边。',
-    ],
-  },
-  {
-    version: '2.5.1',
-    date: '2026-12-18',
-    title: '真正一键更新 · 扩展抽屉界面重绘 · 固定官方仓库',
-    items: [
-      '固定官方更新源为 ST-Lens-OS，移除面向开发者的仓库配置表单，更新界面更清爽。',
-      '升级「⚡ 一键更新」：自动识别插件实际安装目录与作用域，直接调用酒馆更新接口原地完成拉取，绝不跳转扩展页，完成后支持一键刷新生效。',
-      '彻底重构扩展设置抽屉中的 Lens OS 快捷面板，改为精致 2 列暗幕网格卡片。',
-    ],
-  },
-  {
-    version: '2.5.0',
-    date: '2026-12-18',
-    title: '紧凑双菜单 · 内置某猫/喵-v10 预设 · 教程全面重写与报错/Termux 指南',
-    items: [
-      '左下角 ≡ 对话选项与 🪄 扩展魔棒弹出菜单全面紧凑化，单屏容纳更多常用项。',
-      '内置「某猫预设（原味直导版）」与「喵-v10（自改进阶版）」两套可选预设，支持一键自选安装并应用。',
-      '全面重写「01 · 新手 & 平台迁移指南」，新增「🩺 报错后台」专页（9 大报错速查 + Termux 后台日志与防杀后台实操）。',
+      '修复角色卡详情弹窗右上角「×」关闭按钮被封面渐变遮罩挡住的问题。',
+      '升级更新检测引擎为文件级实时追踪，仓库有任意文件更新均可提醒并原地一键拉取。',
     ],
   },
 ];
@@ -118,6 +85,12 @@ function shortSha(sha) {
   return String(sha || '').trim().slice(0, 7);
 }
 
+function parseGithubRepo(url) {
+  const m = String(url || '').match(/github\.com[/:]([^/\s]+)\/([^/\s.#?]+)/i);
+  if (!m) return { owner: OFFICIAL_REPO_OWNER, name: OFFICIAL_REPO_NAME };
+  return { owner: m[1], name: m[2].replace(/\.git$/i, '') };
+}
+
 function detectInstalledFolderName() {
   try {
     const pathname = decodeURIComponent(new URL(import.meta.url).pathname || '');
@@ -142,12 +115,14 @@ export function initUpdateChecker() {
     latestSummary: '',
     latestUrl: OFFICIAL_REPO_URL,
     localCommitSha: '',
+    localBranch: 'main',
     baselineCommitSha: '',
     remoteCommitSha: '',
     remoteCommitMsg: '',
     remoteCommitDate: '',
     remoteCommitUrl: OFFICIAL_REPO_URL,
     stGitBehind: false,
+    lastGitUpToDate: null, // true | false | null
     isGitInstall: false,
   };
 
@@ -179,9 +154,18 @@ export function initUpdateChecker() {
     syncExtDrawerBadge();
   }
 
+  // 若本地已升级至更高版本，自动清除旧版本残留的远端提交缓存
   if (prefs.lastSeenVersion && compareSemver(CURRENT_VERSION, prefs.lastSeenVersion) > 0) {
     justUpgraded = true;
     prefs.lastSeenVersion = CURRENT_VERSION;
+    prefs.latestVersion = CURRENT_VERSION;
+    prefs.stGitBehind = false;
+    prefs.lastGitUpToDate = true;
+    prefs.remoteCommitSha = '';
+    prefs.remoteCommitMsg = '';
+    prefs.remoteCommitDate = '';
+    prefs.dismissedUpdateKey = '';
+    prefs.lastCheckedAt = 0;
     savePrefs();
   } else if (!prefs.lastSeenVersion) {
     prefs.lastSeenVersion = CURRENT_VERSION;
@@ -193,19 +177,23 @@ export function initUpdateChecker() {
   }
 
   function hasFileUpdate() {
+    // 若为 Git 安装且酒馆 Git 后端明确返回过 up-to-date 状态，以真实 Git 结果为唯一真源（杜绝 VPN 下 GitHub API 限流导致旧缓存误报！）
+    if (prefs.isGitInstall && typeof prefs.lastGitUpToDate === 'boolean') {
+      return prefs.lastGitUpToDate === false;
+    }
     if (prefs.stGitBehind) return true;
-    if (prefs.remoteCommitSha) {
-      if (prefs.localCommitSha) {
-        return !sameSha(prefs.localCommitSha, prefs.remoteCommitSha);
-      }
-      if (prefs.baselineCommitSha) {
-        return !sameSha(prefs.baselineCommitSha, prefs.remoteCommitSha);
-      }
+    // 非 Git 手动解压安装：用基线 commit 比对
+    if (!prefs.isGitInstall && prefs.remoteCommitSha && prefs.baselineCommitSha) {
+      return !sameSha(prefs.baselineCommitSha, prefs.remoteCommitSha);
     }
     return false;
   }
 
   function hasAnyUpdate() {
+    // 若酒馆真实 Git 确认已是最新，且版本号不落后，绝不误报
+    if (prefs.isGitInstall && prefs.lastGitUpToDate === true && !hasVersionUpdate()) {
+      return false;
+    }
     return hasVersionUpdate() || hasFileUpdate();
   }
 
@@ -223,6 +211,11 @@ export function initUpdateChecker() {
   function getState() {
     const verUpd = hasVersionUpdate();
     const fileUpd = hasFileUpdate();
+    const upToDate = !verUpd && !fileUpd;
+    const showRemoteCommit = Boolean(
+      prefs.remoteCommitSha
+      && (!upToDate || !prefs.localCommitSha || sameSha(prefs.localCommitSha, prefs.remoteCommitSha))
+    );
     return {
       currentVersion: CURRENT_VERSION,
       latestVersion: prefs.latestVersion,
@@ -230,10 +223,10 @@ export function initUpdateChecker() {
       latestUrl: prefs.latestUrl || OFFICIAL_REPO_URL,
       repoUrl: OFFICIAL_REPO_URL,
       localCommitSha: prefs.localCommitSha,
-      remoteCommitSha: prefs.remoteCommitSha,
-      remoteCommitShort: shortSha(prefs.remoteCommitSha),
-      remoteCommitMsg: prefs.remoteCommitMsg,
-      remoteCommitDate: prefs.remoteCommitDate,
+      remoteCommitSha: showRemoteCommit ? prefs.remoteCommitSha : '',
+      remoteCommitShort: showRemoteCommit ? shortSha(prefs.remoteCommitSha) : '',
+      remoteCommitMsg: showRemoteCommit ? prefs.remoteCommitMsg : '',
+      remoteCommitDate: showRemoteCommit ? prefs.remoteCommitDate : '',
       remoteCommitUrl: prefs.remoteCommitUrl || OFFICIAL_REPO_URL,
       isGitInstall: prefs.isGitInstall,
       autoCheck: prefs.autoCheck,
@@ -328,61 +321,58 @@ export function initUpdateChecker() {
               commitHash: String(data.currentCommitHash || '').trim(),
               isUpToDate: typeof data.isUpToDate === 'boolean' ? data.isUpToDate : null,
               branch: String(data.currentBranchName || '').trim(),
+              remoteUrl: String(data.remoteUrl || '').trim(),
             };
           }
         }
       } catch (_) {}
     }
-    return { ok: false, commitHash: '', isUpToDate: null, branch: '' };
+    return { ok: false, commitHash: '', isUpToDate: null, branch: '', remoteUrl: '' };
   }
 
   async function checkForUpdates(manual = false) {
     if (checking) return getState();
     checking = true;
     lastError = '';
+    if (manual) updateNotice = '';
     emitChange();
 
     try {
       const candidates = await resolveExtensionTargets();
-      const [localGit, remoteRes] = await Promise.all([
-        fetchLocalGitStatus(candidates),
-        (async () => {
-          let manifestData = null;
-          let usedBranch = 'main';
-          let commitData = null;
+      const localGit = await fetchLocalGitStatus(candidates);
+      const repo = parseGithubRepo(localGit.remoteUrl || OFFICIAL_REPO_URL);
+      const activeBranch = localGit.branch || prefs.localBranch || 'main';
 
-          // 1. 拉取远端最新 commit（只要仓库有任何文件提交，SHA 立刻变化）
+      // 并行拉取远端 manifest.json 与最新 commit 信息（作为补充展示；Git 安装仍以 localGit.isUpToDate 为真源）
+      const [manifestRes, commitData] = await Promise.all([
+        (async () => {
+          const branches = [activeBranch, 'main', 'master'].filter((v, idx, a) => v && a.indexOf(v) === idx);
+          for (const branch of branches) {
+            try {
+              const rawUrl = `https://raw.githubusercontent.com/${repo.owner}/${repo.name}/${branch}/manifest.json?t=${Date.now()}`;
+              const resp = await P.fetch(rawUrl, { cache: 'no-store' });
+              if (resp.ok) return { data: await resp.json(), branch };
+            } catch (_) {}
+          }
+          return { data: null, branch: activeBranch };
+        })(),
+        (async () => {
           try {
             const cResp = await P.fetch(
-              `https://api.github.com/repos/${OFFICIAL_REPO_OWNER}/${OFFICIAL_REPO_NAME}/commits?per_page=1&_t=${Date.now()}`,
+              `https://api.github.com/repos/${repo.owner}/${repo.name}/commits?sha=${encodeURIComponent(activeBranch)}&per_page=1&_t=${Date.now()}`,
               { cache: 'no-store' }
             );
             if (cResp.ok) {
               const arr = await cResp.json();
-              if (Array.isArray(arr) && arr[0] && arr[0].sha) {
-                commitData = arr[0];
-              }
+              if (Array.isArray(arr) && arr[0] && arr[0].sha) return arr[0];
             }
           } catch (_) {}
-
-          // 2. 拉取远端 manifest.json（检测版本号变化）
-          for (const branch of ['main', 'master']) {
-            try {
-              const rawUrl = `https://raw.githubusercontent.com/${OFFICIAL_REPO_OWNER}/${OFFICIAL_REPO_NAME}/${branch}/manifest.json?t=${Date.now()}`;
-              const resp = await P.fetch(rawUrl, { cache: 'no-store' });
-              if (resp.ok) {
-                manifestData = await resp.json();
-                usedBranch = branch;
-                break;
-              }
-            } catch (_) {}
-          }
-
-          return { manifestData, usedBranch, commitData };
+          return null;
         })(),
       ]);
 
-      const { manifestData, usedBranch, commitData } = remoteRes;
+      const manifestData = manifestRes.data;
+      const usedBranch = manifestRes.branch;
 
       if (!localGit.ok && !manifestData && !commitData) {
         throw new Error('暂时无法连接 GitHub 读取更新状态，请检查网络或代理后重试');
@@ -390,28 +380,51 @@ export function initUpdateChecker() {
 
       if (localGit.ok) {
         prefs.isGitInstall = true;
+        if (localGit.branch) prefs.localBranch = localGit.branch;
         if (localGit.commitHash) prefs.localCommitSha = localGit.commitHash;
+        prefs.lastGitUpToDate = localGit.isUpToDate;
         prefs.stGitBehind = localGit.isUpToDate === false;
       } else {
+        prefs.lastGitUpToDate = null;
         prefs.stGitBehind = false;
       }
 
       if (manifestData && manifestData.version) {
         prefs.latestVersion = String(manifestData.version).trim();
         prefs.latestSummary = manifestData.releaseNotes || `远端 ${usedBranch} 分支版本 v${prefs.latestVersion}`;
+      } else if (localGit.ok && localGit.isUpToDate === true) {
+        prefs.latestVersion = CURRENT_VERSION;
       }
 
       if (commitData && commitData.sha) {
-        prefs.remoteCommitSha = String(commitData.sha).trim();
-        const rawMsg = (commitData.commit && commitData.commit.message) ? String(commitData.commit.message) : '';
-        prefs.remoteCommitMsg = rawMsg.split('\n')[0].trim().slice(0, 60) || '仓库文件已更新';
-        prefs.remoteCommitDate = (commitData.commit && ((commitData.commit.committer && commitData.commit.committer.date) || (commitData.commit.author && commitData.commit.author.date))) || '';
-        prefs.remoteCommitUrl = commitData.html_url || OFFICIAL_REPO_URL;
-
-        // 非 Git 手动解压安装：首次记录基线 Commit，之后只要有新文件提交就会触发提示
-        if (!prefs.localCommitSha && !prefs.baselineCommitSha) {
-          prefs.baselineCommitSha = prefs.remoteCommitSha;
+        // 如果真实 Git 说已是最新，但 GitHub API 返回了不同（更旧/缓存）的 SHA，忽略该过时缓存
+        const apiStaleWhileUpToDate = Boolean(
+          localGit.ok
+          && localGit.isUpToDate === true
+          && localGit.commitHash
+          && !sameSha(localGit.commitHash, commitData.sha)
+        );
+        if (!apiStaleWhileUpToDate) {
+          prefs.remoteCommitSha = String(commitData.sha).trim();
+          const rawMsg = (commitData.commit && commitData.commit.message) ? String(commitData.commit.message) : '';
+          prefs.remoteCommitMsg = rawMsg.split('\n')[0].trim().slice(0, 60) || '仓库文件已更新';
+          prefs.remoteCommitDate = (commitData.commit && ((commitData.commit.committer && commitData.commit.committer.date) || (commitData.commit.author && commitData.commit.author.date))) || '';
+          prefs.remoteCommitUrl = commitData.html_url || OFFICIAL_REPO_URL;
         }
+      }
+
+      // 当真实 Git 确认本地已是最新时，清理任何过时的远端提交缓存与待刷新标记
+      if (localGit.ok && localGit.isUpToDate === true) {
+        if (!prefs.remoteCommitSha || (localGit.commitHash && !sameSha(localGit.commitHash, prefs.remoteCommitSha))) {
+          prefs.remoteCommitSha = localGit.commitHash || '';
+          prefs.remoteCommitMsg = '';
+          prefs.remoteCommitDate = '';
+        }
+      }
+
+      // 非 Git 手动解压安装：首次记录基线 Commit
+      if (!prefs.isGitInstall && !prefs.baselineCommitSha && prefs.remoteCommitSha) {
+        prefs.baselineCommitSha = prefs.remoteCommitSha;
       }
 
       prefs.lastCheckedAt = Date.now();
@@ -424,12 +437,15 @@ export function initUpdateChecker() {
           savePrefs();
           const msg = hasVersionUpdate()
             ? `发现透镜新版本 v${prefs.latestVersion}！点击首页横幅或工坊 07 一键更新`
-            : `检测到透镜仓库有文件更新（${shortSha(prefs.remoteCommitSha) || '新提交'}${prefs.remoteCommitMsg ? ' · ' + prefs.remoteCommitMsg : ''}），可一键更新`;
+            : `检测到透镜仓库有文件更新${prefs.remoteCommitMsg ? '（' + prefs.remoteCommitMsg + '）' : ''}，可一键更新`;
           notify(msg, 'success', '透镜更新提醒');
         }
-      } else if (manual) {
-        const hashTip = prefs.localCommitSha ? ` (${shortSha(prefs.localCommitSha)})` : '';
-        notify(`当前已是最新文件 v${CURRENT_VERSION}${hashTip}`, 'info', '透镜更新');
+      } else {
+        updateReadyReload = false;
+        if (manual) {
+          const hashTip = prefs.localCommitSha ? ` (${shortSha(prefs.localCommitSha)})` : '';
+          notify(`当前已是最新文件 v${CURRENT_VERSION}${hashTip}`, 'info', '透镜更新');
+        }
       }
     } catch (err) {
       lastError = err && err.message ? err.message : String(err);
@@ -466,22 +482,30 @@ export function initUpdateChecker() {
             const pulledHash = (data && data.shortCommitHash) ? String(data.shortCommitHash).trim() : '';
             const shortHashTip = pulledHash ? ` (${pulledHash})` : '';
 
+            prefs.isGitInstall = true;
+            prefs.stGitBehind = false;
+            prefs.lastGitUpToDate = true;
             if (pulledHash) {
               prefs.localCommitSha = pulledHash;
+              prefs.remoteCommitSha = pulledHash;
               prefs.baselineCommitSha = pulledHash;
-            } else if (prefs.remoteCommitSha) {
-              prefs.localCommitSha = prefs.remoteCommitSha;
-              prefs.baselineCommitSha = prefs.remoteCommitSha;
             }
-            prefs.stGitBehind = false;
-            savePrefs();
+            prefs.remoteCommitMsg = '';
+            prefs.remoteCommitDate = '';
+            prefs.dismissedUpdateKey = '';
+            prefs.lastCheckedAt = Date.now();
 
             if (data && data.isUpToDate) {
-              updateReadyReload = true;
-              updateNotice = `本地插件已是最新代码${shortHashTip}，如刚拉取完点击下方刷新即可生效。`;
-              notify('本地插件已是最新文件' + shortHashTip, 'info', '透镜更新');
+              // 关键修复：本地本来就是最新代码时，不设置 updateReadyReload，直接清除所有更新提示！
+              updateReadyReload = false;
+              if (!hasVersionUpdate()) prefs.latestVersion = CURRENT_VERSION;
+              savePrefs();
+              updateNotice = `本地插件已是最新代码${shortHashTip}，无需重复更新。`;
+              notify('当前已是最新文件' + shortHashTip, 'info', '透镜更新');
             } else {
+              // 真正拉取到了新文件，提示一键刷新生效
               updateReadyReload = true;
+              savePrefs();
               updateNotice = `最新文件已拉取完成${shortHashTip}！点击下方「立即刷新页面」即可启用。`;
               notify('更新拉取成功' + shortHashTip + '！点击刷新即可生效', 'success', '透镜更新');
             }
@@ -659,7 +683,7 @@ export function initUpdateChecker() {
             <span class="ws-badge" style="flex-shrink:0;${badgeStyle}">${escHtml(badgeText)}</span>
           </div>
 
-          ${st.remoteCommitShort ? `
+          ${st.remoteCommitShort && st.hasUpdate ? `
             <div style="margin-top:9px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);font-size:11.5px;color:var(--lens-muted);line-height:1.55;">
               <div>远端最新提交：<b style="color:#fff;">#${escHtml(st.remoteCommitShort)}</b>${commitDateText ? ` · ${escHtml(commitDateText)}` : ''}</div>
               ${st.remoteCommitMsg ? `<div style="margin-top:2px;color:rgba(220,222,238,0.86);">提交说明：${escHtml(st.remoteCommitMsg)}</div>` : ''}
