@@ -5,7 +5,241 @@ import {
   escHtml,
   copyText,
   estimateTokens,
+  registerShadowRoot,
+  unregisterShadowRoot,
 } from './shared.js';
+
+const INSPECTOR_MODAL_CSS = `
+  :host {
+    all: initial;
+    color-scheme: dark;
+    font-family: var(--lens-font, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif);
+    color: var(--lens-ink, #f4f4fa);
+    font-size: 13px;
+    line-height: 1.5;
+    --acc: var(--lens-accent, #8668eb);
+    --acc-hi: var(--lens-accent-hi, #cbbdff);
+    --lens-muted: rgba(206, 208, 228, 0.78);
+    --lens-edge: rgba(255, 255, 255, 0.11);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  button, input, select { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+
+  .pi-veil {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(14px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));
+    pointer-events: auto;
+  }
+  .pi-shell {
+    position: relative;
+    width: min(440px, 100%);
+    height: min(680px, 100%);
+    max-height: 100%;
+    border-radius: 20px;
+    background: var(--lens-bg, #12121a);
+    border: 1px solid rgba(183, 158, 255, 0.28);
+    box-shadow: 0 24px 68px rgba(0, 0, 0, 0.88);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .pi-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.025);
+  }
+  .pi-title { font-size: 14.5px; font-weight: 700; color: #fff; }
+  .pi-sub { font-size: 11px; color: var(--lens-muted); margin-top: 2px; }
+  .pi-x {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .pi-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 12px 18px;
+  }
+  .ws-stack { display: flex; flex-direction: column; gap: 9px; }
+  .ws-stack > * { flex: 0 0 auto; }
+  .ws-card {
+    border-radius: 13px;
+    padding: 11px 12px;
+    background: rgba(255, 255, 255, 0.042);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .ws-seg-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .ws-seg-btn {
+    height: 30px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(206, 208, 228, 0.84);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .ws-seg-btn.active {
+    background: linear-gradient(95deg, #8668eb, #7357db);
+    color: #fff;
+    font-weight: 600;
+  }
+  .ws-row-gap { display: flex; gap: 6px; align-items: center; }
+  .ws-inp, .ws-sel {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-size: 12.5px;
+    outline: none;
+  }
+  .ws-sel option { background: #161622; color: #fff; }
+  .ws-btn {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #f3f3fb;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ws-btn.primary { background: linear-gradient(95deg, #8668eb, #7357db); border-color: rgba(183, 158, 255, 0.6); color: #fff; font-weight: 600; }
+  .ws-chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .ws-chip, .ws-mini-pill {
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.055);
+    color: rgba(226, 228, 244, 0.88);
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ws-chip.active, .ws-mini-pill.active { background: #8668eb; border-color: rgba(196, 178, 255, 0.78); color: #fff; font-weight: 600; }
+  .ws-sub { font-size: 11px; color: var(--lens-muted); }
+  .ws-tip {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(134, 104, 235, 0.14);
+    border: 1px solid rgba(183, 158, 255, 0.28);
+    font-size: 12px;
+    color: #efeaff;
+  }
+  .ws-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #fff;
+    margin-top: 2px;
+  }
+  .ws-tok-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .ws-tok-box {
+    padding: 9px 10px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: center;
+  }
+  .ws-tok-k { font-size: 11px; color: var(--lens-muted); }
+  .ws-tok-v { font-size: 17px; font-weight: 700; color: #fff; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .ws-code {
+    padding: 9px 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: #e6e7f5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 230px;
+    overflow-y: auto;
+  }
+  .ws-prompt-blk {
+    border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.035);
+    overflow: hidden;
+  }
+  .ws-pblk-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 6px 9px;
+    background: rgba(255, 255, 255, 0.045);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .ws-src-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(134, 104, 235, 0.24);
+    color: #e5dbff;
+  }
+  .ws-src-badge.cat-worldinfo { background: rgba(56, 189, 248, 0.2); color: #bae6fd; }
+  .ws-src-badge.cat-character { background: rgba(244, 114, 182, 0.2); color: #fbcfe8; }
+  .ws-src-badge.cat-plugin { background: rgba(251, 191, 36, 0.2); color: #fef08a; }
+  .ws-src-badge.cat-history { background: rgba(148, 163, 184, 0.2); color: #e2e8f0; }
+  .ws-pblk-body {
+    padding: 8px 9px;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: rgba(232, 234, 246, 0.9);
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .ws-mark { background: rgba(250, 204, 21, 0.35); color: #fff; border-radius: 3px; padding: 0 2px; }
+  .ws-empty { padding: 18px 10px; text-align: center; color: var(--lens-muted); font-size: 12px; }
+`;
 
 const KNOWN_PLUGIN_LABELS = [
   [/memory|summary|summarize/i, '插件 · 记忆总结'],
@@ -65,6 +299,10 @@ export function initPromptInspector() {
   let maxRecords = loadMaxRecords(); // 默认仅内存滚动保留 25 楼（可选 20 / 25 / 30 楼），不占本地缓存
   const MAX_RAW_CHARS = 60000;
   const historyRecords = []; // newest first
+  const listeners = new Set();
+  const emitUpdate = () => {
+    listeners.forEach((fn) => { try { fn(); } catch (_) {} });
+  };
   let pendingTurn = null;
   let origFetch = null;
   let dead = false;
@@ -358,6 +596,7 @@ export function initPromptInspector() {
     } else if (!rec.usage.reasoning_tokens && rec.reasoningText) {
       rec.usage.reasoning_tokens = estimateTokens(rec.reasoningText);
     }
+    emitUpdate();
   }
 
   // Non-destructive fetch wrapper to capture exact request + full raw SSE/JSON response
@@ -694,12 +933,108 @@ export function initPromptInspector() {
     paint();
   }
 
+  function getFloorSummary(mesId) {
+    if (typeof mesId !== 'number' || mesId < 0) return null;
+    const rec = historyRecords.find((r) => r.mesId === mesId);
+    if (!rec || !rec.usage) return null;
+    return {
+      prompt: Number(rec.usage.prompt_tokens) || 0,
+      completion: Number(rec.usage.completion_tokens) || 0,
+      reasoning: Number(rec.usage.reasoning_tokens) || 0,
+      total: Number(rec.usage.total_tokens) || 0,
+      estimated: Boolean(rec.usage.estimated),
+      model: rec.model || '',
+    };
+  }
+
+  let modalHost = null;
+  let modalSr = null;
+
+  function fitModalViewport() {
+    if (!modalHost) return;
+    const v = P.visualViewport;
+    const w = Math.round((v && v.width) || P.innerWidth || 390);
+    const h = Math.round((v && v.height) || P.innerHeight || 700);
+    const ox = Math.round((v && v.offsetLeft) || 0);
+    const oy = Math.round((v && v.offsetTop) || 0);
+    modalHost.style.left = `${ox}px`;
+    modalHost.style.top = `${oy}px`;
+    modalHost.style.width = `${w}px`;
+    modalHost.style.height = `${h}px`;
+  }
+
+  function closeModal() {
+    if (modalSr) unregisterShadowRoot(modalSr);
+    if (modalHost) { modalHost.remove(); modalHost = null; modalSr = null; }
+  }
+
+  function openModal(state = {}) {
+    if (!modalHost) {
+      modalHost = D.createElement('div');
+      modalHost.id = 'lens-chat-inspector-host';
+      modalHost.style.cssText = 'position:fixed!important;left:0;top:0;width:100vw;height:100dvh;z-index:2147483644!important;pointer-events:none!important;isolation:isolate!important;';
+      D.body.appendChild(modalHost);
+      modalSr = modalHost.attachShadow({ mode: 'open' });
+      registerShadowRoot(modalSr);
+    }
+    fitModalViewport();
+    const titleSub = typeof state.mesId === 'number' && state.mesId >= 0
+      ? `第 ${state.mesId} 楼 · 本轮发送提示词、来源归属与 Token 明细`
+      : '本轮发送提示词、来源插件归属、原生思维链与全量 Token';
+
+    modalSr.innerHTML = `
+      <style>${INSPECTOR_MODAL_CSS}</style>
+      <div class="pi-veil" id="pi-veil">
+        <section class="pi-shell" role="dialog" aria-label="提示词与 Token 透视">
+          <header class="pi-head">
+            <div style="min-width:0;">
+              <div class="pi-title">🔍 提示词与 Token 透视</div>
+              <div class="pi-sub">${escHtml(titleSub)}</div>
+            </div>
+            <button type="button" class="pi-x" id="pi-close" aria-label="关闭">×</button>
+          </header>
+          <div class="pi-scroll">
+            <div class="ws-stack" id="pi-body"></div>
+          </div>
+        </section>
+      </div>
+    `;
+    registerShadowRoot(modalSr);
+
+    modalSr.querySelector('#pi-veil').addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'pi-veil') closeModal();
+    });
+    modalSr.querySelector('#pi-close').addEventListener('click', closeModal);
+    renderPanel(modalSr.querySelector('#pi-body'), state || {});
+  }
+
+  const onVp = () => { if (!dead && modalHost) fitModalViewport(); };
+  const onEsc = (e) => { if (e.key === 'Escape' && modalHost) closeModal(); };
+  P.addEventListener('resize', onVp);
+  if (P.visualViewport) {
+    P.visualViewport.addEventListener('resize', onVp);
+    P.visualViewport.addEventListener('scroll', onVp);
+  }
+  D.addEventListener('keydown', onEsc);
+
   function destroy() {
     dead = true;
+    closeModal();
+    P.removeEventListener('resize', onVp);
+    if (P.visualViewport) {
+      P.visualViewport.removeEventListener('resize', onVp);
+      P.visualViewport.removeEventListener('scroll', onVp);
+    }
+    D.removeEventListener('keydown', onEsc);
     if (ctx && ctx.eventSource) {
       boundEvents.forEach(([ev, fn]) => { try { ctx.eventSource.removeListener(ev, fn); } catch (_) {} });
     }
   }
 
-  return { destroy, renderPanel, getHistory: () => historyRecords };
+  const subscribe = (fn) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  };
+
+  return { destroy, renderPanel, openModal, closeModal, getFloorSummary, subscribe, getHistory: () => historyRecords };
 }

@@ -6,7 +6,7 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.7.3';
+export const CURRENT_VERSION = '2.7.4';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
@@ -15,6 +15,16 @@ const STORAGE_KEY = 'lens_os_update_prefs_v4';
 const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却
 
 export const CHANGELOG = [
+  {
+    version: '2.7.4',
+    date: '2026-12-18',
+    title: '彻底将 Token 显示与提示词查看移回聊天页（移出首页工坊）',
+    items: [
+      '从首页「✦ 工坊」彻底移除「提示词与原文透视」入口，工坊回归纯首页工具箱（01~06）。',
+      '聊天页每条 AI 楼层左下角直接常驻可点击的 Token 胶囊（实时显示 ↑输入 · ↓输出 · 思CoT，旧楼层显示估算 Token），点击或点 ··· 里的「提示词」直接原地弹出独立的提示词与 Token 透视窗，不再跳转首页工坊。',
+      '聊天页右上角 ☰ 中控台顶部 Token 徽章改为可直接点击打开透视窗，并在「总控 → 对话设置」置顶新增「🔍 提示词透视 & Token 明细」直达入口。',
+    ],
+  },
   {
     version: '2.7.3',
     date: '2026-12-18',
@@ -536,7 +546,7 @@ export function initUpdateChecker() {
           prefs.notifiedUpdateKey = updKey;
           savePrefs();
           const msg = hasVersionUpdate()
-            ? `发现透镜新版本 v${prefs.latestVersion}！点击首页横幅或工坊 07 一键更新`
+            ? `发现透镜新版本 v${prefs.latestVersion}！点击首页横幅或工坊 06 一键更新`
             : `检测到透镜仓库有文件更新${prefs.remoteCommitMsg ? '（' + prefs.remoteCommitMsg + '）' : ''}，可一键更新`;
           notify(msg, 'success', '透镜更新提醒');
         }

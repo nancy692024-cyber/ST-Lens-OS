@@ -1095,6 +1095,46 @@ body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes):has(.mufy-
   transition: opacity 0.16s ease;
 }
 
+/* AI 楼层左下角常驻 Token & 提示词直达胶囊（点击直接打开聊天页独立透视窗） */
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .lens-floor-tok-pill {
+  position: absolute !important;
+  bottom: 11px !important;
+  left: 40px !important;
+  z-index: 7;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: rgba(20, 20, 30, 0.72) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(212, 214, 232, 0.82) !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, var(--mufy-font, sans-serif);
+  font-size: 10.5px;
+  line-height: 24px;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .lens-floor-tok-pill.has-swipe-left {
+  left: 72px !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .lens-floor-tok-pill.is-live {
+  border-color: rgba(183, 158, 255, 0.34) !important;
+  color: #dfd4ff !important;
+}
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .lens-floor-tok-pill:hover,
+#chat > .mes[is_user="false"]:not(.smallSysMes) > .lens-floor-tok-pill:active {
+  background: rgba(134, 104, 235, 0.32) !important;
+  border-color: rgba(196, 178, 255, 0.62) !important;
+  color: #ffffff !important;
+}
+body.mufy-dock-active #chat > .mes[is_user="false"]:not(.smallSysMes):has(.mufy-action-dock.is-open) > .lens-floor-tok-pill {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
 /* =========================================
    7. ✦ 思维链 8 种样式
    ========================================= */
@@ -2033,7 +2073,7 @@ body #toast-container > .toast {
   }
 }
 /* =========================================================================
-   ✦ LENS OS 插件前端重构扩展层 (v2.7.3)
+   ✦ LENS OS 插件前端重构扩展层 (v2.7.4)
    所有 --lens-* 变量均可通过「✦ 透镜工坊 → 06 插件美化」或自定义 CSS 覆盖
    ========================================================================= */
 :root {
@@ -3141,7 +3181,7 @@ body:has(#chat > .welcomePanel) #chat > .welcomePanel {
 }
 
 /* =========================================================================
-   ✦ v2.7.3 首页角色卡自绘排序下拉菜单（替代原生 select，彻底解决手机端闪退）
+   ✦ v2.7.4 首页角色卡自绘排序下拉菜单（替代原生 select，彻底解决手机端闪退）
    ========================================================================= */
 .lens-sort-wrap {
   position: relative;

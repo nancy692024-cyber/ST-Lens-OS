@@ -100,7 +100,7 @@ export function initMenuCustomizer() {
     item.className = 'list-group-item flex-container flexGap5';
     item.tabIndex = 0;
     item.setAttribute('role', 'button');
-    item.innerHTML = '<span style="font-size:15px;width:20px;text-align:center;color:#b79eff;">✦</span><span>透镜工坊（透视 / 导入 / 预设 / 教程）</span>';
+    item.innerHTML = '<span style="font-size:15px;width:20px;text-align:center;color:#b79eff;">✦</span><span>透镜工坊（指南 / 导入 / 清理 / 皮肤）</span>';
     item.addEventListener('click', (e) => {
       e.preventDefault(); e.stopPropagation();
       if (P.getComputedStyle(menu).display !== 'none') {

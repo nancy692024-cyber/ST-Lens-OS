@@ -231,6 +231,7 @@ export function initActionDock() {
         return;
       } else if (dock) {
         dock.style.display = '';
+        syncFloorTokenPill(mesEl);
         return;
       }
 
@@ -285,13 +286,13 @@ export function initActionDock() {
       items.appendChild(makeBtn('复制', ICON_COPY, '', () => triggerCopy(mesEl)));
       if (!isUser) {
         items.appendChild(makeSep());
-        items.appendChild(makeBtn('透视', ICON_INSPECT, 'is-accent', () => {
+        items.appendChild(makeBtn('提示词', ICON_INSPECT, 'is-accent', () => {
           closeAllDocks();
           const mid = getMesId(mesEl);
-          if (P.__lensOS && typeof P.__lensOS.openWorkshop === 'function') {
-            P.__lensOS.openWorkshop('inspector', { mesId: mid, subTab: 'response' });
+          if (P.__lensOS && typeof P.__lensOS.openPromptInspector === 'function') {
+            P.__lensOS.openPromptInspector({ mesId: mid, subTab: 'prompt' });
           } else {
-            notify('透镜工坊尚未加载完成', 'info');
+            notify('透视引擎正在就绪，请稍候再试', 'info');
           }
         }));
       }
@@ -308,6 +309,78 @@ export function initActionDock() {
       dock.appendChild(trigger);
       dock.appendChild(drawer);
       mesEl.appendChild(dock);
+      syncFloorTokenPill(mesEl);
+    }
+
+    function fmtTok(n) {
+      const v = Number(n) || 0;
+      if (v >= 10000) return `${(v / 1000).toFixed(1)}k`;
+      if (v >= 1000) return `${(v / 1000).toFixed(2).replace(/0$/, '')}k`;
+      return String(v);
+    }
+
+    function estMsgTokens(text) {
+      if (!text) return 0;
+      const s = String(text);
+      const cjk = (s.match(/[\u4e00-\u9fff]/g) || []).length;
+      return Math.max(1, Math.round(cjk * 0.72 + (s.length - cjk) * 0.28));
+    }
+
+    function syncFloorTokenPill(mesEl) {
+      if (!mesEl || mesEl.getAttribute('is_user') === 'true' || mesEl.classList.contains('smallSysMes') || mesEl.getAttribute('type') === 'welcome_prompt') return;
+      const mid = getMesId(mesEl);
+      const isEditing = !!mesEl.querySelector('.edit_textarea');
+      let pill = mesEl.querySelector(':scope > .lens-floor-tok-pill');
+      if (isEditing) {
+        if (pill) pill.style.display = 'none';
+        return;
+      }
+      if (!pill) {
+        pill = D.createElement('button');
+        pill.type = 'button';
+        pill.className = 'lens-floor-tok-pill';
+        pill.title = '查看本楼提示词、思维链与 Token 明细';
+        pill.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          closeAllDocks();
+          const curMid = getMesId(mesEl);
+          if (P.__lensOS && typeof P.__lensOS.openPromptInspector === 'function') {
+            P.__lensOS.openPromptInspector({ mesId: curMid, subTab: 'response' });
+          }
+        });
+        mesEl.appendChild(pill);
+      }
+      pill.style.display = '';
+      const lastAi = isLastAiMessage(mesEl);
+      pill.classList.toggle('has-swipe-left', lastAi);
+
+      const live = (P.__lensOS && typeof P.__lensOS.getFloorTokenInfo === 'function')
+        ? P.__lensOS.getFloorTokenInfo(mid)
+        : null;
+
+      let label = '';
+      if (live && live.total > 0) {
+        const parts = [`↑${fmtTok(live.prompt)}`, `↓${fmtTok(live.completion)}`];
+        if (live.reasoning > 0) parts.push(`思${fmtTok(live.reasoning)}`);
+        label = parts.join(' · ');
+        pill.classList.add('is-live');
+      } else {
+        const ctx = getSTContext();
+        const m = (mid >= 0 && ctx && Array.isArray(ctx.chat)) ? ctx.chat[mid] : null;
+        const mesText = (m && typeof m.mes === 'string') ? m.mes : '';
+        const est = mesText ? estMsgTokens(mesText) : 0;
+        const cotEst = (m && m.extra && typeof m.extra.reasoning === 'string' && m.extra.reasoning)
+          ? estMsgTokens(m.extra.reasoning)
+          : 0;
+        if (est > 0) {
+          label = cotEst > 0 ? `~${fmtTok(est)} tok · 思${fmtTok(cotEst)}` : `~${fmtTok(est)} tok`;
+        } else {
+          label = '提示词/Tok';
+        }
+        pill.classList.remove('is-live');
+      }
+      if (pill.textContent !== label) pill.textContent = label;
     }
 
     function scanAllMessages() {
@@ -315,7 +388,7 @@ export function initActionDock() {
       const chat = D.getElementById('chat');
       if (!chat) return;
       if (chat.querySelector(':scope > .welcomePanel')) {
-        chat.querySelectorAll('.' + DOCK_CLASS).forEach((el) => el.remove());
+        chat.querySelectorAll('.' + DOCK_CLASS + ', .lens-floor-tok-pill').forEach((el) => el.remove());
         return;
       }
       chat.querySelectorAll(':scope > .mes[is_user="false"]:not(.smallSysMes)').forEach(mountDockOnMessage);
@@ -362,7 +435,7 @@ export function initActionDock() {
       try { observer.disconnect(); } catch (_) {}
       closeAllDocks();
       D.body.classList.remove(BODY_ACTIVE_CLASS);
-      D.querySelectorAll('.' + DOCK_CLASS).forEach((el) => el.remove());
+      D.querySelectorAll('.' + DOCK_CLASS + ', .lens-floor-tok-pill').forEach((el) => el.remove());
       cleanupFns.forEach((fn) => { try { fn(); } catch (_) {} });
       if (P[INSTANCE] && P[INSTANCE].destroy === destroy) delete P[INSTANCE];
     }
@@ -370,6 +443,15 @@ export function initActionDock() {
     P[INSTANCE] = { destroy, refresh: scanAllMessages };
     bind(window, 'pagehide', (e) => { if (!e.persisted) destroy(); });
 
+    if (P.__lensOS && typeof P.__lensOS.ensurePromptInspector === 'function') {
+      P.__lensOS.ensurePromptInspector().then((pi) => {
+        if (!dead && pi && typeof pi.subscribe === 'function') {
+          const unsub = pi.subscribe(scheduleScan);
+          cleanupFns.push(unsub);
+          scheduleScan();
+        }
+      });
+    }
     scanAllMessages();
   }
 

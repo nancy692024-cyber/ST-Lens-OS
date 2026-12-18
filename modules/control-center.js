@@ -2139,10 +2139,17 @@ export function initControlCenter() {
       if (sEl) sEl.textContent = meta.sub;
       if (bEl) {
         bEl.innerHTML = `
-          ${meta.onWelcome ? '' : `<span class="badge">${meta.mesCount} 楼${meta.estTokens ? ` · ~${meta.estTokens} tok` : ''}</span>`}
+          ${meta.onWelcome ? '' : `<button type="button" class="badge clickable accent" id="badge-open-inspector" title="查看本轮提示词与 Token 明细">🔍 ${meta.mesCount} 楼${meta.estTokens ? ` · ~${meta.estTokens} tok` : ''}</button>`}
           <button type="button" class="badge clickable ${activeWiCount ? 'accent' : ''}" id="badge-jump-wi">世界书 ${activeWiCount}</button>
           <button type="button" class="badge clickable" id="badge-open-persona">面具 · ${escHtml(pState.current.name)}</button>
         `;
+        const bInsp = bEl.querySelector('#badge-open-inspector');
+        if (bInsp) bInsp.addEventListener('click', () => {
+          closePanel();
+          if (P.__lensOS && typeof P.__lensOS.openPromptInspector === 'function') {
+            P.setTimeout(() => P.__lensOS.openPromptInspector({ subTab: 'prompt' }), 30);
+          }
+        });
         const bWi = bEl.querySelector('#badge-jump-wi');
         if (bWi) bWi.addEventListener('click', () => switchTab('world'));
         const bPs = bEl.querySelector('#badge-open-persona');
@@ -2196,6 +2203,13 @@ export function initControlCenter() {
 
         <div class="sec-label"><span>对话设置</span></div>
         <div class="card-list">
+          <button type="button" class="list-row" data-act="open_inspector">
+            <div class="row-main">
+              <div class="row-title">🔍 提示词透视 &amp; Token 明细</div>
+              <div class="row-desc">查看本轮发送提示词、来源插件归属、思维链与全量 Token</div>
+            </div>
+            <span class="row-right" style="color:var(--acc-hi);font-size:15px;">›</span>
+          </button>
           <button type="button" class="list-row" data-act="new_chat">
             <div class="row-main"><div class="row-title">开启新对话</div></div>
             <span class="row-right">${SVG.chatPlus.replace('<svg', '<svg class="row-icon"')}</span>
@@ -2752,7 +2766,14 @@ export function initControlCenter() {
     }
 
     function handleAction(act) {
-      if (act === 'new_chat') {
+      if (act === 'open_inspector') {
+            closePanel();
+            if (P.__lensOS && typeof P.__lensOS.openPromptInspector === 'function') {
+              P.setTimeout(() => P.__lensOS.openPromptInspector({ subTab: 'prompt' }), 30);
+            }
+            return;
+          }
+          if (act === 'new_chat') {
         activeOverlay = 'confirm_new';
         renderOverlay();
       } else if (act === 'history') {

@@ -1,9 +1,10 @@
 /* =========================================================================
- * 透镜前端重构插件 (Lens OS) v2.7.3 — SillyTavern 原生扩展插件入口（极速懒加载架构）
+ * 透镜前端重构插件 (Lens OS) v2.7.4 — SillyTavern 原生扩展插件入口（极速懒加载架构）
  * 整合：沉浸暗幕主题 + 透镜全局脚本 + 原版 ☰ 中控台 + 预设悬浮窗 + 楼层折叠胶囊 + 纯净首页角色卡中心
- * 工坊 01~07（按需懒加载，不拖慢启动）：
- *   01 新手 & 平台迁移保姆指南 · 02 提示词透视与 AI 原始回复 · 03 智能导入与内置预设
- *   04 资产绑定与批量清理 · 05 酒馆菜单自选 · 06 插件美化与 AI 文档 · 07 版本更新与一键升级
+ * 工坊 01~06（按需懒加载，不拖慢启动）：
+ *   01 新手 & 平台迁移保姆指南 · 02 智能导入与内置预设 · 03 资产绑定与批量清理
+ *   04 酒馆菜单自选 · 05 插件美化与 AI 文档 · 06 版本更新与一键升级
+ *   （提示词透视与 Token 显示常驻聊天页楼层与 ☰ 中控台）
  * ========================================================================= */
 import {
   getHostWindow,
@@ -15,7 +16,7 @@ import { initCoreLens } from './modules/core-lens.js';
 import { initPresetFloat } from './modules/preset-float.js';
 import { initHomeHub } from './modules/home-hub.js';
 
-const CURRENT_VERSION = '2.7.3';
+const CURRENT_VERSION = '2.7.4';
 
 function scheduleIdle(P, fn, delayMs = 120) {
   P.setTimeout(() => {
@@ -45,7 +46,7 @@ function mountExtensionsSettingsCard(openWorkshop, ensureUpdateChecker) {
     <div class="inline-drawer-content">
       <div class="lens-ext-panel">
         <div class="lens-ext-meta">
-          <span class="lens-ext-tagline">沉浸暗幕 · ☰ 中控台 · 预设悬浮窗 · 纯净首页 · 工坊 01~07</span>
+          <span class="lens-ext-tagline">沉浸暗幕 · ☰ 中控台 · 预设悬浮窗 · 纯净首页 · 工坊 01~06</span>
           <span class="lens-ext-ver">v${CURRENT_VERSION}</span>
         </div>
         <button type="button" class="lens-ext-btn lens-ext-btn-hero" id="lens-ext-open-ws">
@@ -212,7 +213,23 @@ function bootLensOS() {
       return loaders.workshop;
     }
 
+    async function openPromptInspector(state = {}) {
+      const pi = await ensurePromptInspector();
+      if (pi && typeof pi.openModal === 'function') pi.openModal(state || {});
+    }
+
+    function getFloorTokenInfo(mesId) {
+      if (modules.promptInspector && typeof modules.promptInspector.getFloorSummary === 'function') {
+        return modules.promptInspector.getFloorSummary(mesId);
+      }
+      return null;
+    }
+
     async function openWorkshop(page = 'home', state = {}) {
+      if (page === 'inspector') {
+        await openPromptInspector(state || {});
+        return;
+      }
       const ws = await ensureWorkshop();
       if (ws) ws.openWorkshop(page, state);
     }
@@ -228,6 +245,9 @@ function bootLensOS() {
       registerShadowRoot,
       openWorkshop,
       closeWorkshop,
+      openPromptInspector,
+      getFloorTokenInfo,
+      ensurePromptInspector,
       updateChecker: null,
       modules,
     };
