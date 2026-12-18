@@ -2033,7 +2033,7 @@ body #toast-container > .toast {
   }
 }
 /* =========================================================================
-   ✦ LENS OS 插件前端重构扩展层 (v2.5.8)
+   ✦ LENS OS 插件前端重构扩展层 (v2.6.3)
    所有 --lens-* 变量均可通过「✦ 透镜工坊 → 06 插件美化」或自定义 CSS 覆盖
    ========================================================================= */
 :root {
@@ -2128,7 +2128,7 @@ body.lens-home-mounted #chat > .mes[type="welcome_prompt"] {
   display: none !important;
 }
 
-/* 首页顶部栏（酒馆原生顶栏下方）：左侧品牌与版本，右侧卡库与工坊 */
+/* 首页顶部栏（酒馆原生顶栏下方）：左侧品牌与版本，右侧工坊 */
 #lens-home-head {
   display: flex !important;
   align-items: center !important;
@@ -2441,6 +2441,8 @@ body.lens-home-mounted #chat > .mes[type="welcome_prompt"] {
   user-select: none;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
   transition: transform 0.16s ease;
+  content-visibility: auto;
+  contain-intrinsic-size: 160px 220px;
 }
 .lens-char-card:active { transform: scale(0.985); }
 .lens-char-pic {
@@ -3139,7 +3141,7 @@ body:has(#chat > .welcomePanel) #chat > .welcomePanel {
 }
 
 /* =========================================================================
-   ✦ v2.5.8 首页角色卡自绘排序下拉菜单（替代原生 select，彻底解决手机端闪退）
+   ✦ v2.6.3 首页角色卡自绘排序下拉菜单（替代原生 select，彻底解决手机端闪退）
    ========================================================================= */
 .lens-sort-wrap {
   position: relative;
