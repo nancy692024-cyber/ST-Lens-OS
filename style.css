@@ -2034,7 +2034,7 @@ body #toast-container > .toast {
   }
 }
 /* =========================================================================
-   ✦ LENS OS 插件前端重构扩展层 (v2.5.0)
+   ✦ LENS OS 插件前端重构扩展层 (v2.5.1)
    所有 --lens-* 变量均可通过「✦ 透镜工坊 → 06 插件美化」或自定义 CSS 覆盖
    ========================================================================= */
 :root {
@@ -2987,4 +2987,154 @@ body:has(#chat > .welcomePanel) #chat > .welcomePanel {
   margin-bottom: 2px !important;
   border-radius: 9px !important;
   gap: 8px !important;
+}
+
+/* =========================================================================
+   ✦ v2.5.1 扩展设置抽屉卡片重绘（彻底防止窄屏竖排挤压）+ 首页横幅一键更新按钮
+   ========================================================================= */
+#chat > .welcomePanel #lens-update-banner .lens-upd-act {
+  flex: 0 0 auto !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(210, 192, 255, 0.55) !important;
+  background: linear-gradient(95deg, #8668eb, #a48bfa) !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#chat > .welcomePanel #lens-update-banner .lens-upd-act:disabled {
+  opacity: 0.65 !important;
+  cursor: wait !important;
+}
+
+/* 扩展抽屉中的 Lens OS 快捷卡片 */
+#lens-os-settings-drawer > .inline-drawer-content {
+  padding: 8px 6px 10px !important;
+  overflow: visible !important;
+}
+#lens-os-settings-drawer .lens-ext-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 10px !important;
+  border-radius: 14px !important;
+  background: rgba(18, 18, 28, 0.84) !important;
+  border: 1px solid rgba(183, 158, 255, 0.22) !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+}
+#lens-os-settings-drawer .lens-ext-meta {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+#lens-os-settings-drawer .lens-ext-tagline {
+  font-size: 11.5px !important;
+  color: rgba(206, 208, 226, 0.8) !important;
+  line-height: 1.4 !important;
+  min-width: 0 !important;
+}
+#lens-os-settings-drawer .lens-ext-ver {
+  flex: 0 0 auto !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+  background: rgba(134, 104, 235, 0.22) !important;
+  border: 1px solid rgba(183, 158, 255, 0.36) !important;
+  color: #dfd4ff !important;
+  white-space: nowrap !important;
+}
+#lens-os-settings-drawer .lens-ext-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+  width: 100% !important;
+}
+#lens-os-settings-drawer button.lens-ext-btn {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 10px !important;
+  margin: 0 !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #f0f1fa !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  writing-mode: horizontal-tb !important;
+  box-sizing: border-box !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease, border-color 0.15s ease !important;
+}
+#lens-os-settings-drawer button.lens-ext-btn:hover {
+  background: rgba(168, 156, 255, 0.2) !important;
+  border-color: rgba(186, 176, 255, 0.42) !important;
+}
+#lens-os-settings-drawer button.lens-ext-btn:disabled {
+  opacity: 0.6 !important;
+  cursor: wait !important;
+}
+#lens-os-settings-drawer button.lens-ext-btn.lens-ext-btn-hero {
+  justify-content: space-between !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 13px !important;
+  background: linear-gradient(100deg, rgba(134, 104, 235, 0.32), rgba(164, 139, 250, 0.16)) !important;
+  border-color: rgba(183, 158, 255, 0.48) !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+#lens-os-settings-drawer button.lens-ext-btn.lens-ext-btn-hero .lens-ext-arrow {
+  font-size: 16px !important;
+  color: #dcd0ff !important;
+  line-height: 1 !important;
+}
+#lens-os-settings-drawer button.lens-ext-btn.lens-ext-btn-accent {
+  background: rgba(134, 104, 235, 0.22) !important;
+  border-color: rgba(183, 158, 255, 0.42) !important;
+  color: #efe9ff !important;
+  font-weight: 600 !important;
+}
+#lens-os-settings-drawer .lens-ext-upd-status {
+  padding: 7px 10px !important;
+  border-radius: 9px !important;
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+}
+#lens-os-settings-drawer .lens-ext-upd-status[hidden] {
+  display: none !important;
+}
+#lens-os-settings-drawer .lens-ext-upd-status.ok {
+  background: rgba(34, 197, 94, 0.14) !important;
+  border: 1px solid rgba(134, 239, 172, 0.36) !important;
+  color: #dcfce7 !important;
+}
+#lens-os-settings-drawer .lens-ext-upd-status.err {
+  background: rgba(244, 63, 94, 0.14) !important;
+  border: 1px solid rgba(248, 113, 113, 0.36) !important;
+  color: #fecaca !important;
 }

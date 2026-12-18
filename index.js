@@ -1,9 +1,9 @@
 /* =========================================================================
- * 透镜前端重构插件 (Lens OS) v2.5.0 — SillyTavern 原生扩展插件入口
+ * 透镜前端重构插件 (Lens OS) v2.5.1 — SillyTavern 原生扩展插件入口
  * 整合：沉浸暗幕主题 + 透镜全局脚本 + 原版 ☰ 中控台 + 楼层折叠胶囊 + 纯净首页角色卡中心（自定义行列布局）
  * 工坊 01~07：
- *   01 新手 & 平台迁移保姆指南 · 02 提示词透视与 AI 原始回复 · 03 便捷智能导入
- *   04 克克卡库 v4.1.6 深度联动 · 05 酒馆菜单自选 · 06 插件美化与 AI 文档 · 07 版本更新与推送中心
+ *   01 新手 & 平台迁移保姆指南 · 02 提示词透视与 AI 原始回复 · 03 智能导入与内置预设
+ *   04 克克卡库 v4.1.6 深度联动 · 05 酒馆菜单自选 · 06 插件美化与 AI 文档 · 07 版本更新与一键升级
  * ========================================================================= */
 import {
   getHostWindow,
@@ -23,7 +23,7 @@ import { initNewbieGuide } from './modules/newbie-guide.js';
 import { initUpdateChecker, CURRENT_VERSION } from './modules/update-checker.js';
 import { initWorkshop } from './modules/workshop.js';
 
-function mountExtensionsSettingsCard(openWorkshop) {
+function mountExtensionsSettingsCard(openWorkshop, updateChecker) {
   const P = getHostWindow();
   const D = P.document;
   const target = D.getElementById('extensions_settings2') || D.getElementById('extensions_settings');
@@ -34,30 +34,68 @@ function mountExtensionsSettingsCard(openWorkshop) {
   wrapper.className = 'inline-drawer';
   wrapper.innerHTML = `
     <div class="inline-drawer-toggle inline-drawer-header">
-      <b>✦ 透镜前端重构插件 (Lens OS v${CURRENT_VERSION})</b>
+      <b>✦ 透镜前端重构 (Lens OS v${CURRENT_VERSION})</b>
       <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
     </div>
-    <div class="inline-drawer-content" style="padding:8px 6px;">
-      <p style="font-size:12px;opacity:0.82;margin:0 0 8px;">
-        已整合沉浸暗幕主题、原版 ☰ 中控台、楼层折叠胶囊、纯净首页角色卡中心（支持自定义行列布局），以及工坊 01~07 全套工具。
-      </p>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;">
-        <button type="button" class="menu_button" id="lens-ext-open-ws">✦ 打开透镜工坊</button>
-        <button type="button" class="menu_button" id="lens-ext-open-guide">📖 新手与迁移指南</button>
-        <button type="button" class="menu_button" id="lens-ext-open-theme">🎨 插件皮肤与AI文档</button>
-        <button type="button" class="menu_button" id="lens-ext-open-imp">📥 智能导入 & 内置预设</button>
-        <button type="button" class="menu_button" id="lens-ext-open-kaku">🗂️ 克克卡库联动</button>
-        <button type="button" class="menu_button" id="lens-ext-open-upd">🚀 检查更新</button>
+    <div class="inline-drawer-content">
+      <div class="lens-ext-panel">
+        <div class="lens-ext-meta">
+          <span class="lens-ext-tagline">沉浸暗幕 · ☰ 中控台 · 纯净首页 · 工坊 01~07</span>
+          <span class="lens-ext-ver">v${CURRENT_VERSION}</span>
+        </div>
+        <button type="button" class="lens-ext-btn lens-ext-btn-hero" id="lens-ext-open-ws">
+          <span>✦ 打开透镜工坊 (Lens OS)</span>
+          <span class="lens-ext-arrow">›</span>
+        </button>
+        <div class="lens-ext-grid">
+          <button type="button" class="lens-ext-btn" id="lens-ext-open-guide">📖 新手与迁移指南</button>
+          <button type="button" class="lens-ext-btn" id="lens-ext-open-imp">📥 导入 &amp; 内置预设</button>
+          <button type="button" class="lens-ext-btn" id="lens-ext-open-kaku">🗂️ 克克卡库联动</button>
+          <button type="button" class="lens-ext-btn" id="lens-ext-open-theme">🎨 插件皮肤与文档</button>
+          <button type="button" class="lens-ext-btn" id="lens-ext-open-upd">📋 更新日志与设置</button>
+          <button type="button" class="lens-ext-btn lens-ext-btn-accent" id="lens-ext-update-now">⚡ 一键更新插件</button>
+        </div>
+        <div class="lens-ext-upd-status" id="lens-ext-upd-status" hidden></div>
       </div>
     </div>
   `;
   target.appendChild(wrapper);
+
   wrapper.querySelector('#lens-ext-open-ws').addEventListener('click', () => openWorkshop('home'));
   wrapper.querySelector('#lens-ext-open-guide').addEventListener('click', () => openWorkshop('guide'));
   wrapper.querySelector('#lens-ext-open-theme').addEventListener('click', () => openWorkshop('theme'));
   wrapper.querySelector('#lens-ext-open-imp').addEventListener('click', () => openWorkshop('importer'));
   wrapper.querySelector('#lens-ext-open-kaku').addEventListener('click', () => openWorkshop('kaku'));
   wrapper.querySelector('#lens-ext-open-upd').addEventListener('click', () => openWorkshop('updates'));
+
+  const updNowBtn = wrapper.querySelector('#lens-ext-update-now');
+  const statusBox = wrapper.querySelector('#lens-ext-upd-status');
+  if (updNowBtn && updateChecker) {
+    updNowBtn.addEventListener('click', async () => {
+      if (updNowBtn.dataset.readyReload === '1') {
+        updateChecker.reloadNow();
+        return;
+      }
+      updNowBtn.disabled = true;
+      updNowBtn.textContent = '⏳ 正在更新…';
+      statusBox.hidden = true;
+      const res = await updateChecker.triggerOneClickUpdate();
+      updNowBtn.disabled = false;
+      const st = updateChecker.getState();
+      if (res && res.ok) {
+        updNowBtn.dataset.readyReload = '1';
+        updNowBtn.textContent = '🔄 刷新页面生效';
+        statusBox.hidden = false;
+        statusBox.className = 'lens-ext-upd-status ok';
+        statusBox.textContent = st.updateNotice || '更新已拉取完成，点击上方按钮刷新页面即可生效。';
+      } else {
+        updNowBtn.textContent = '⚡ 重试一键更新';
+        statusBox.hidden = false;
+        statusBox.className = 'lens-ext-upd-status err';
+        statusBox.textContent = st.lastError || '自动拉取失败，请检查网络连接后重试。';
+      }
+    });
+  }
 }
 
 function bootLensOS() {
@@ -113,8 +151,8 @@ function bootLensOS() {
     P.__lensOS.modules = modules;
 
     // 5. Mount entry inside native Extensions Settings drawer
-    mountExtensionsSettingsCard(workshop.openWorkshop);
-    P.setInterval(() => mountExtensionsSettingsCard(workshop.openWorkshop), 3000);
+    mountExtensionsSettingsCard(workshop.openWorkshop, updateChecker);
+    P.setInterval(() => mountExtensionsSettingsCard(workshop.openWorkshop, updateChecker), 3000);
 
     console.log(`[Lens OS v${CURRENT_VERSION}] 透镜前端重构插件已全部加载完成。`);
   } catch (err) {
