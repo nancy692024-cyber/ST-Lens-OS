@@ -4414,7 +4414,7 @@ export function initCoreLens() {
       if (P[INSTANCE] && P[INSTANCE].destroy === destroy) delete P[INSTANCE];
     }
 
-    P[INSTANCE] = { destroy, openStudio, toggleQuickBgCard, toggleApiPopover };
+    P[INSTANCE] = { destroy, openStudio, toggleQuickBgCard, toggleApiPopover, toggleHistoryMenu };
     bind(window, 'pagehide', (e) => { if (!e.persisted) destroy(); });
 
     fitViewport();

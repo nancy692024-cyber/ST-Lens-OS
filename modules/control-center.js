@@ -154,6 +154,11 @@ export function initControlCenter() {
     let personaMode = 'list'; // list | edit | create
     let personaEditId = null;
     let personaMenuId = null;
+    let lastSelectedPersonaId = '';
+    let lastSelectedPersonaAt = 0;
+    let personaOrderSnapshot = [];
+    let presetSideTab = 'entries'; // entries | switch
+    let presetCollapsedGroups = new Set();
     let wiEntriesBook = '';
     let wiEntriesData = null;
     let wiEntriesLoading = false;
@@ -738,8 +743,27 @@ export function initControlCenter() {
       }
     }
 
-    // ---------- 7. 人设面具 ----------
-    function getPersonaState() {
+    // ---------- 7. 人设面具（精准实时匹配 + 指令分区读写） ----------
+    const PERSONA_DIR_MARKER = '[人设指令]';
+
+    function splitPersonaDescription(raw) {
+      const text = String(raw || '');
+      const idx = text.search(/(?:^|\r?\n)\s*(?:\[人设指令\]|【人设指令】)\s*(?:\r?\n|$)/);
+      if (idx === -1) return { desc: text, directive: '' };
+      const desc = text.slice(0, idx).replace(/\s+$/, '');
+      const directive = text.slice(idx).replace(/^(?:\r?\n)?\s*(?:\[人设指令\]|【人设指令】)\s*(?:\r?\n)?/, '').trim();
+      return { desc, directive };
+    }
+
+    function joinPersonaDescription(desc, directive) {
+      const d = String(desc || '').trimEnd();
+      const dir = String(directive || '').trim();
+      if (!dir) return d;
+      if (!d) return `${PERSONA_DIR_MARKER}\n${dir}`;
+      return `${d}\n\n${PERSONA_DIR_MARKER}\n${dir}`;
+    }
+
+    function getPersonaState(opts = {}) {
       const ctx = getSTContext();
       const pu = (ctx && ctx.powerUserSettings) || P.power_user || {};
       const personasMap = (pu && pu.personas && typeof pu.personas === 'object') ? pu.personas : {};
@@ -748,58 +772,121 @@ export function initControlCenter() {
       const charAvatar = ch ? ch.avatar : '';
       const chatLockedId = (ctx && ctx.chatMetadata && ctx.chatMetadata.persona) || '';
 
-      let currentId = '';
-      const selectedDom = D.querySelector('#user_avatar_block .avatar-container.selected');
-      if (selectedDom) currentId = selectedDom.getAttribute('imgfile') || '';
-      if (!currentId && typeof P.user_avatar === 'string' && P.user_avatar) currentId = P.user_avatar;
-      if (!currentId && pu.default_persona) currentId = pu.default_persona;
+      const liveNameEl = D.getElementById('your_name');
+      const liveDescEl = D.getElementById('persona_description');
+      const liveTitleEl = D.getElementById('persona_description_title');
+      const liveDepthEl = D.getElementById('persona_description_depth');
+      const livePosEl = D.getElementById('persona_description_position');
+
+      const liveName = String((liveNameEl && liveNameEl.value) || (ctx && ctx.name1) || '').trim();
+      const liveDesc = (liveDescEl && typeof liveDescEl.value === 'string') ? liveDescEl.value : null;
+      const liveTitle = (liveTitleEl && typeof liveTitleEl.value === 'string') ? liveTitleEl.value.trim() : null;
 
       const list = [];
       const seen = new Set();
       let charBoundId = '';
 
-      const pushEntry = (file, fallbackName, fallbackDesc, domSelected) => {
+      const pushEntry = (file, fallbackName, fallbackDesc) => {
         if (!file || seen.has(file)) return;
         seen.add(file);
         const info = descMap[file] || {};
         const conns = Array.isArray(info.connections) ? info.connections : [];
         const isCharBound = !!(charAvatar && conns.some((c) => c && c.type === 'character' && c.id === charAvatar));
         if (isCharBound) charBoundId = file;
+        const rawDesc = info.description !== undefined ? String(info.description) : String(fallbackDesc || '');
+        const split = splitPersonaDescription(rawDesc);
         list.push({
           id: file,
-          name: personasMap[file] || fallbackName || file.replace(/\.[^.]+$/, ''),
-          title: info.title || '',
-          description: info.description !== undefined ? info.description : (fallbackDesc || ''),
+          name: String(personasMap[file] || fallbackName || file.replace(/\.[^.]+$/, '')).trim(),
+          title: String(info.title || '').trim(),
+          description: rawDesc,
+          descOnly: split.desc,
+          directive: split.directive,
           position: typeof info.position === 'number' ? info.position : 0,
           depth: typeof info.depth === 'number' ? info.depth : 2,
           isDefault: pu.default_persona === file,
-          isCurrent: domSelected || currentId === file,
+          isCurrent: false,
           isCharBound,
           isChatBound: !!(chatLockedId && chatLockedId === file)
         });
       };
 
-      Object.keys(personasMap).forEach((file) => pushEntry(file, personasMap[file], '', false));
+      Object.keys(personasMap).forEach((file) => pushEntry(file, personasMap[file], ''));
       D.querySelectorAll('#user_avatar_block .avatar-container').forEach((card) => {
         const file = card.getAttribute('imgfile') || '';
         const nameEl = card.querySelector('.ch_name');
         const descEl = card.querySelector('.ch_description');
-        pushEntry(file, nameEl ? nameEl.textContent.trim() : '', descEl ? descEl.textContent.trim() : '', card.classList.contains('selected'));
+        pushEntry(file, nameEl ? nameEl.textContent.trim() : '', descEl ? descEl.textContent.trim() : '');
       });
 
-      let current = list.find((p) => p.isCurrent) || list[0] || null;
-      const liveDescEl = D.getElementById('persona_description');
-      const liveTitleEl = D.getElementById('persona_description_title');
-      const liveDepthEl = D.getElementById('persona_description_depth');
-      const livePosEl = D.getElementById('persona_description_position');
-      const liveNameEl = D.getElementById('your_name');
+      // 精准识别当前生效面具（不再误回退为 default_persona！）
+      let currentId = '';
+      const findById = (id) => (id ? list.find((x) => x.id === id) : null);
 
+      // 1) 刚点击切换时的乐观锁定（防 ST 异步延迟导致点不亮）
+      if (lastSelectedPersonaId) {
+        const picked = findById(lastSelectedPersonaId);
+        const freshClick = (Date.now() - lastSelectedPersonaAt) < 1800;
+        if (picked && (freshClick || !liveName || picked.name === liveName)) {
+          currentId = picked.id;
+        }
+      }
+
+      // 2) 检查 ST 上下文 / 全局 user_avatar（仅当与实时名字一致或无实时名字时采信）
+      if (!currentId) {
+        const liveAv = (ctx && typeof ctx.user_avatar === 'string' && ctx.user_avatar)
+          || (typeof P.user_avatar === 'string' && P.user_avatar)
+          || '';
+        const hit = findById(liveAv);
+        if (hit && (!liveName || hit.name === liveName)) currentId = hit.id;
+      }
+
+      // 3) 检查原生人设页已选中 DOM（仅当名字与实时生效一致）
+      if (!currentId) {
+        const selDom = D.querySelector('#user_avatar_block .avatar-container.selected, #user_avatar_block .avatar-container.selected_avatar');
+        const domId = selDom ? (selDom.getAttribute('imgfile') || '') : '';
+        const hit = findById(domId);
+        if (hit && (!liveName || hit.name === liveName)) currentId = hit.id;
+      }
+
+      // 4) 核心真源：按酒馆当前实时生效的 your_name / ctx.name1 + persona_description + title 精确匹配
+      if (!currentId && liveName) {
+        const nameMatches = list.filter((p) => p.name === liveName);
+        if (nameMatches.length === 1) {
+          currentId = nameMatches[0].id;
+        } else if (nameMatches.length > 1) {
+          const scoreMatch = (p) => {
+            let s = 0;
+            if (liveDesc !== null && p.description.trim() === liveDesc.trim()) s += 200;
+            if (liveTitle !== null && liveTitle !== '' && p.title === liveTitle) s += 80;
+            if (chatLockedId && p.id === chatLockedId) s += 40;
+            if (charBoundId && p.id === charBoundId) s += 30;
+            if (p.isDefault) s += 10;
+            return s;
+          };
+          nameMatches.sort((a, b) => scoreMatch(b) - scoreMatch(a));
+          currentId = nameMatches[0].id;
+        }
+      }
+
+      // 5) 最终兜底：仅在完全无法获知实时面具时采用锁定/默认
+      if (!currentId) {
+        currentId = chatLockedId || charBoundId || pu.default_persona || (list[0] ? list[0].id : '');
+      }
+
+      list.forEach((p) => { p.isCurrent = Boolean(currentId && p.id === currentId); });
+
+      let current = list.find((p) => p.isCurrent) || null;
       if (!current) {
+        const fallbackRaw = liveDesc || '';
+        const fallbackSplit = splitPersonaDescription(fallbackRaw);
         current = {
           id: currentId || 'default',
-          name: (liveNameEl && liveNameEl.value) || (ctx && ctx.name1) || 'User',
-          title: liveTitleEl ? liveTitleEl.value : '',
-          description: liveDescEl ? liveDescEl.value : '',
+          name: liveName || 'User',
+          title: liveTitle || '',
+          description: fallbackRaw,
+          descOnly: fallbackSplit.desc,
+          directive: fallbackSplit.directive,
           position: livePosEl ? Number(livePosEl.value) : 0,
           depth: liveDepthEl ? Number(liveDepthEl.value) : 2,
           isDefault: true,
@@ -807,11 +894,11 @@ export function initControlCenter() {
           isCharBound: false,
           isChatBound: false
         };
-      } else if (current.isCurrent) {
-        if (liveDescEl && liveDescEl.value !== undefined) current.description = liveDescEl.value;
-        if (liveTitleEl && liveTitleEl.value !== undefined && !current.title) current.title = liveTitleEl.value;
-        if (liveDepthEl && liveDepthEl.value !== '') current.depth = Number(liveDepthEl.value);
-        if (livePosEl && livePosEl.value !== '') current.position = Number(livePosEl.value);
+      } else if (liveDesc !== null && liveName && current.name === liveName && liveDesc.trim() && !current.description.trim()) {
+        current.description = liveDesc;
+        const sp = splitPersonaDescription(liveDesc);
+        current.descOnly = sp.desc;
+        current.directive = sp.directive;
       }
 
       const lockChatBtn = D.getElementById('lock_persona_chat_button');
@@ -822,13 +909,25 @@ export function initControlCenter() {
         charBoundId = current.id;
       }
 
-      const sorted = list.slice().sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent));
+      // 保持面具库内点击切换时卡片顺序稳定不乱跳；首次打开时当前面具置顶
+      let ordered = list.slice();
+      if (opts.preserveOrder && personaOrderSnapshot.length) {
+        const rank = new Map(personaOrderSnapshot.map((id, i) => [id, i]));
+        ordered.sort((a, b) => {
+          const ra = rank.has(a.id) ? rank.get(a.id) : 99999;
+          const rb = rank.has(b.id) ? rank.get(b.id) : 99999;
+          return ra - rb;
+        });
+      } else {
+        ordered.sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent));
+      }
+
       const boundCharPersona = list.find((p) => p.id === charBoundId) || null;
       const boundChatPersona = list.find((p) => p.id === chatLockedId) || null;
 
       return {
         current,
-        list: sorted,
+        list: ordered,
         lockedChat,
         lockedChar,
         boundCharPersona,
@@ -850,30 +949,50 @@ export function initControlCenter() {
 
     async function switchPersona(item) {
       if (!item) return;
+
+      // 1. 乐观高亮：点击瞬间立刻点亮圆点与更新顶部徽章（零延迟反馈）
+      lastSelectedPersonaId = item.id;
+      lastSelectedPersonaAt = Date.now();
+      personaMenuId = null;
+      updateHeaderBadges();
+      if (prefs.activeTab === 'settings') renderTabContent(false);
+      if (activeOverlay === 'persona_modal' && personaMode === 'list') updatePersonaModalInPlace();
+
+      // 2. 驱动酒馆原生切换
       const cards = D.querySelectorAll('#user_avatar_block .avatar-container');
-      let clicked = false;
+      let switched = false;
       for (let i = 0; i < cards.length; i++) {
         if (cards[i].getAttribute('imgfile') === item.id) {
           const av = cards[i].querySelector('.avatar') || cards[i];
           av.click();
-          clicked = true;
+          switched = true;
           break;
         }
       }
-      if (!clicked && item.name) {
+      if (!switched) {
+        const ctx = getSTContext();
+        if (ctx && typeof ctx.setUserAvatar === 'function') {
+          try { await ctx.setUserAvatar(item.id); switched = true; } catch (_) {}
+        }
+      }
+      if (!switched && item.name) {
         const ok = await runSlashCommand(`/persona ${item.name}`);
         if (!ok) {
-          showToast('切换失败，请先打开一次酒馆人设管理页', true);
+          lastSelectedPersonaId = '';
+          showToast('切换失败，请先打开一次原生人设页再试', true);
+          if (activeOverlay === 'persona_modal' && personaMode === 'list') updatePersonaModalInPlace();
           return;
         }
       }
-      personaMenuId = null;
-      P.setTimeout(() => {
-        showToast('切换面具成功');
+
+      const syncAfter = () => {
+        if (dead) return;
         updateHeaderBadges();
         if (prefs.activeTab === 'settings') renderTabContent(false);
         if (activeOverlay === 'persona_modal' && personaMode === 'list') updatePersonaModalInPlace();
-      }, 160);
+      };
+      P.setTimeout(() => { showToast(`已切换为「${item.name}」`); syncAfter(); }, 180);
+      P.setTimeout(syncAfter, 560);
     }
 
     function savePersonaItem(mode, id, payload) {
@@ -887,7 +1006,7 @@ export function initControlCenter() {
       if (!pu.persona_descriptions) pu.persona_descriptions = {};
 
       const name = String(payload.name || '').trim();
-      if (!name) { showToast('请填写面具名称', true); return; }
+      if (!name) { showToast('请填写角色名字', true); return; }
 
       let targetId = id;
       if (mode === 'create') {
@@ -895,11 +1014,13 @@ export function initControlCenter() {
         targetId = `${Date.now()}_${safeSlug}.png`;
       }
 
+      const combinedDesc = joinPersonaDescription(payload.descOnly !== undefined ? payload.descOnly : payload.description, payload.directive || '');
+
       pu.personas[targetId] = name;
       const prevInfo = pu.persona_descriptions[targetId] || {};
       pu.persona_descriptions[targetId] = Object.assign({}, prevInfo, {
         title: String(payload.title || '').trim(),
-        description: String(payload.description || ''),
+        description: combinedDesc,
         position: Number(payload.position) || 0,
         depth: Math.max(0, Number(payload.depth) || 0)
       });
@@ -911,8 +1032,8 @@ export function initControlCenter() {
         const posEl = D.getElementById('persona_description_position');
         const titleEl = D.getElementById('persona_description_title');
         const nameEl = D.getElementById('your_name');
-        if (descEl) triggerSTInput(descEl, payload.description || '');
-        if (titleEl) triggerSTInput(titleEl, payload.title || '');
+        if (descEl) triggerSTInput(descEl, combinedDesc);
+        if (titleEl) triggerSTInput(titleEl, String(payload.title || '').trim());
         if (posEl) triggerSTInput(posEl, String(payload.position || 0));
         if (depthEl) triggerSTInput(depthEl, String(payload.depth || 0));
         if (nameEl && nameEl.value !== name) triggerSTInput(nameEl, name);
@@ -922,6 +1043,9 @@ export function initControlCenter() {
         ctx.saveSettingsDebounced();
       }
 
+      if (mode === 'create' && personaOrderSnapshot.length) {
+        personaOrderSnapshot = [targetId].concat(personaOrderSnapshot);
+      }
       personaMode = 'list';
       personaEditId = null;
       showToast(mode === 'create' ? `已新建面具「${name}」` : `已保存面具「${name}」`);
@@ -1664,6 +1788,160 @@ export function initControlCenter() {
         display: none;
       }
       .mm-card.active .mm-radio-dot { display: block; }
+
+      /* 人设名字旁备注小字 & 指令区预览 & 醒目选中圆点 */
+      .mask-remark,
+      .mm-card-remark {
+        font-size: 11px;
+        font-weight: 400;
+        color: rgba(196, 198, 220, 0.72);
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        padding: 1px 7px;
+        border-radius: 999px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 120px;
+        flex-shrink: 1;
+      }
+      .mm-card.active .mm-radio {
+        border-color: #c4b5fd !important;
+        background: #8668eb !important;
+        box-shadow: 0 0 10px rgba(134, 104, 235, 0.72);
+      }
+      .mm-v.is-directive,
+      .mask-v.is-directive {
+        color: #d7cbff;
+        background: rgba(134, 104, 235, 0.1);
+        border-left: 2px solid rgba(183, 158, 255, 0.6);
+        padding: 3px 7px;
+        border-radius: 0 6px 6px 0;
+      }
+      .pf-dir-box {
+        border-radius: 12px;
+        padding: 10px;
+        background: rgba(134, 104, 235, 0.08);
+        border: 1px solid rgba(183, 158, 255, 0.24);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .pf-dir-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .pf-dir-badge {
+        font-size: 10.5px;
+        color: #d6caff;
+        opacity: 0.85;
+      }
+
+      /* ========== 对话预设右侧滑出侧边栏（切换预设 + 当前预设条目/分组开关） ========== */
+      @keyframes ccSlideRight {
+        from { transform: translateX(28px); opacity: 0.2; }
+        to { transform: translateX(0); opacity: 1; }
+      }
+      .side-veil {
+        position: absolute; inset: 0;
+        width: 100%; height: 100%;
+        pointer-events: auto;
+        background: rgba(0, 0, 0, 0.56);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        display: flex;
+        justify-content: flex-end;
+        align-items: stretch;
+      }
+      .side-drawer {
+        width: min(350px, 88vw);
+        height: 100%;
+        background: var(--bg-deep);
+        border-left: 1px solid var(--edge-strong);
+        box-shadow: -18px 0 48px rgba(0, 0, 0, 0.84);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        padding-top: env(safe-area-inset-top);
+        padding-bottom: env(safe-area-inset-bottom);
+        animation: ccSlideRight 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .side-head {
+        flex: 0 0 auto;
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 12px 13px 10px;
+        border-bottom: 1px solid var(--edge);
+      }
+      .side-tabs {
+        flex: 0 0 auto;
+        display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+        margin: 9px 12px 6px;
+        padding: 3px;
+        border-radius: 999px;
+        background: var(--bg-card);
+        border: 1px solid var(--edge);
+      }
+      .side-tab-btn {
+        height: 30px; border: none; border-radius: 999px;
+        background: transparent; color: var(--muted);
+        font-size: 12px; font-weight: 500; cursor: pointer;
+      }
+      .side-tab-btn.active {
+        background: var(--accent); color: #ffffff; font-weight: 600;
+      }
+      .side-bar {
+        flex: 0 0 auto;
+        padding: 2px 12px 8px;
+        display: flex; flex-direction: column; gap: 7px;
+      }
+      .side-scroll {
+        flex: 1 1 0; min-height: 0;
+        overflow-y: auto; overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        padding: 2px 12px 18px;
+        display: flex; flex-direction: column; gap: 7px;
+      }
+      .ps-group {
+        border-radius: 12px;
+        border: 1px solid var(--edge);
+        background: rgba(255, 255, 255, 0.03);
+        overflow: hidden;
+      }
+      .ps-group-head {
+        width: 100%; border: none;
+        background: rgba(255, 255, 255, 0.04);
+        padding: 8px 11px;
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        color: #efefff; font-size: 12.5px; font-weight: 600;
+        cursor: pointer; text-align: left;
+      }
+      .ps-group-cnt {
+        font-size: 11px; font-weight: 500; color: var(--dim);
+        font-variant-numeric: tabular-nums; flex-shrink: 0;
+      }
+      .ps-group-body {
+        display: flex; flex-direction: column;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .ps-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 8px 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      }
+      .ps-row:last-child { border-bottom: none; }
+      .ps-row-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+      .ps-row-name {
+        font-size: 12.5px; color: #f2f2fa;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .ps-row.off .ps-row-name { color: var(--dim); }
+      .ps-row-sub {
+        font-size: 10.5px; color: var(--dim);
+        font-variant-numeric: tabular-nums;
+      }
+
       .mm-card-headtxt {
         font-size: 14px; font-weight: 600; color: #f6f6fc;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -2178,14 +2456,15 @@ export function initControlCenter() {
           <div class="mask-head">
             <div class="mask-name">
               <span>${escHtml(cur.name)}</span>
+              ${cur.title ? `<span class="mask-remark">${escHtml(cur.title)}</span>` : ''}
               <span class="mask-tag">${escHtml(lockStatus)}</span>
             </div>
             ${SVG.chevron.replace('<svg', '<svg class="row-icon"')}
           </div>
           <div class="mask-kv">
-            ${cur.title ? `<div class="mask-k">备注</div><div class="mask-v">${escHtml(cur.title)}</div>` : ''}
             <div class="mask-k">描述</div>
-            <div class="mask-v">${escHtml(cur.description || '未填写人设描述，点击展开面具库切换或编辑…')}</div>
+            <div class="mask-v">${escHtml(cur.descOnly || (cur.directive ? '（仅填写了指令区）' : '未填写人设描述，点击展开面具库切换或编辑…'))}</div>
+            ${cur.directive ? `<div class="mask-k">指令</div><div class="mask-v is-directive">${escHtml(cur.directive)}</div>` : ''}
             <div class="mask-k">位置</div>
             <div class="mask-v">${escHtml(positionLabel(cur.position))}${Number(cur.position) === 4 ? `（深度 ${cur.depth}）` : ''}</div>
           </div>
@@ -2473,6 +2752,10 @@ export function initControlCenter() {
       } else if (act === 'history') {
         closePanel();
         P.setTimeout(() => {
+          if (P.__mufyStudioV42 && typeof P.__mufyStudioV42.toggleHistoryMenu === 'function') {
+            P.__mufyStudioV42.toggleHistoryMenu();
+            return;
+          }
           const el = D.getElementById('option_select_chat');
           if (el) el.click();
         }, 40);
@@ -2561,6 +2844,7 @@ export function initControlCenter() {
       personaEditId = null;
       personaMenuId = null;
       overlaySearch = '';
+      personaOrderSnapshot = getPersonaState().list.map((p) => p.id);
       renderOverlay();
     }
 
@@ -2583,7 +2867,7 @@ export function initControlCenter() {
     }
 
     function buildPersonaCardsHtml() {
-      const pState = getPersonaState();
+      const pState = getPersonaState({ preserveOrder: true });
       const kw = overlaySearch.trim().toLowerCase();
       const filtered = kw
         ? pState.list.filter((p) => (p.name + ' ' + p.title + ' ' + p.description).toLowerCase().includes(kw))
@@ -2594,24 +2878,24 @@ export function initControlCenter() {
       }
 
       return filtered.map((p) => {
-        const headTitle = p.title || (p.isDefault ? '全局默认面具' : p.name);
         const menuOpen = personaMenuId === p.id;
         return `
           <div class="mm-card ${p.isCurrent ? 'active' : ''}" data-pick-persona="${escHtml(p.id)}">
             <div class="mm-card-top">
               <div class="mm-card-left">
                 <span class="mm-radio"><span class="mm-radio-dot"></span></span>
-                <span class="mm-card-headtxt">${escHtml(headTitle)}</span>
-                ${p.isDefault ? '<span class="scope-pill char">默认</span>' : ''}
+                <span class="mm-card-headtxt">${escHtml(p.name)}</span>
+                ${p.title ? `<span class="mm-card-remark">${escHtml(p.title)}</span>` : ''}
+                ${p.isCurrent ? '<span class="scope-pill char">使用中</span>' : ''}
+                ${p.isDefault ? '<span class="scope-pill">默认</span>' : ''}
                 ${p.isCharBound ? '<span class="scope-pill blue">绑角色</span>' : ''}
               </div>
               <button type="button" class="mm-more-btn" data-pmenu="${escHtml(p.id)}" title="更多操作" aria-label="更多操作">${SVG.dotsV}</button>
             </div>
             <div class="mm-kv">
-              <div class="mm-k">名称</div>
-              <div class="mm-v">${escHtml(p.name)}</div>
               <div class="mm-k">描述</div>
-              <div class="mm-v">${escHtml(p.description || '（未填写描述）')}</div>
+              <div class="mm-v">${escHtml(p.descOnly || (p.directive ? '（仅填写了指令区）' : '（未填写描述）'))}</div>
+              ${p.directive ? `<div class="mm-k">指令</div><div class="mm-v is-directive">${escHtml(p.directive)}</div>` : ''}
               <div class="mm-k">位置</div>
               <div class="mm-v">${escHtml(positionLabel(p.position))}${Number(p.position) === 4 ? ` · 深度 ${p.depth}` : ''}</div>
             </div>
@@ -2874,7 +3158,7 @@ export function initControlCenter() {
         } else {
           const isCreate = personaMode === 'create';
           const target = isCreate
-            ? { id: '', name: '', title: '', description: '', position: 0, depth: 2 }
+            ? { id: '', name: '', title: '', descOnly: '', directive: '', description: '', position: 0, depth: 2 }
             : (pState.list.find((p) => p.id === personaEditId) || pState.current);
           mount.innerHTML = `
             <div class="modal-veil" data-close-overlay="1">
@@ -2887,17 +3171,26 @@ export function initControlCenter() {
                 </div>
                 <div class="mm-scroll">
                   <div class="mm-stack">
-                    <div class="field-row">
-                      <span class="field-label">面具名称</span>
-                      <input class="search-inp" id="pf-name" type="text" placeholder="如：祁阳 / 沈灼" value="${escHtml(target.name)}">
-                    </div>
-                    <div class="field-row">
-                      <span class="field-label">备注 / 卡片标题（可选）</span>
-                      <input class="search-inp" id="pf-title" type="text" placeholder="如：现代校园线 / 楼无咎" value="${escHtml(target.title)}">
+                    <div class="field-grid">
+                      <div class="field-row">
+                        <span class="field-label">角色名字</span>
+                        <input class="search-inp" id="pf-name" type="text" placeholder="如：周令竹 / 邵言" value="${escHtml(target.name)}">
+                      </div>
+                      <div class="field-row">
+                        <span class="field-label">备注小字（可选）</span>
+                        <input class="search-inp" id="pf-title" type="text" placeholder="如：港风明星 / 老钱" value="${escHtml(target.title)}">
+                      </div>
                     </div>
                     <div class="field-row">
                       <span class="field-label">人设描述</span>
-                      <textarea class="textarea" id="pf-desc" style="min-height:132px;" placeholder="输入性格、身份、外貌或指令…">${escHtml(target.description)}</textarea>
+                      <textarea class="textarea" id="pf-desc" style="min-height:112px;" placeholder="输入性别、年龄、外貌、性格、身份与关系…">${escHtml(target.descOnly !== undefined ? target.descOnly : target.description)}</textarea>
+                    </div>
+                    <div class="pf-dir-box">
+                      <div class="pf-dir-head">
+                        <span class="field-label" style="color:#e6deff;font-weight:600;">✦ 指令区（分区管理）</span>
+                        <span class="pf-dir-badge">保存时合并写入人设</span>
+                      </div>
+                      <textarea class="textarea" id="pf-directive" style="min-height:84px;background:rgba(12,12,18,0.72);" placeholder="写给 AI 的专属指令（如人称、称呼偏好、互动雷点、节奏要求等），实际会以 [人设指令] 自动附在人设末尾一同注入…">${escHtml(target.directive || '')}</textarea>
                     </div>
                     <div class="field-grid">
                       <div class="field-row">
@@ -2934,7 +3227,8 @@ export function initControlCenter() {
             savePersonaItem(isCreate ? 'create' : 'edit', target.id, {
               name: mount.querySelector('#pf-name').value,
               title: mount.querySelector('#pf-title').value,
-              description: mount.querySelector('#pf-desc').value,
+              descOnly: mount.querySelector('#pf-desc').value,
+              directive: mount.querySelector('#pf-directive').value,
               position: mount.querySelector('#pf-pos').value,
               depth: mount.querySelector('#pf-depth').value
             });
@@ -3034,6 +3328,263 @@ export function initControlCenter() {
           });
         }
         updateGreetingsModalListOnly();
+        return;
+      }
+
+
+      // C2. 对话预设右侧滑出侧边栏（预设条目分组开关 + 快速切换预设）
+      if (activeOverlay === 'preset') {
+        const readPresetEntries = () => {
+          const ctx = getSTContext();
+          const ccs = (ctx && ctx.chatCompletionSettings) || {};
+          const promptsArr = Array.isArray(ccs.prompts) ? ccs.prompts : [];
+          const pMap = new Map(promptsArr.map((p) => [p && p.identifier, p]));
+
+          // 读取分组映射（支持柏宝箱 baibaiToolkit.presetPromptGroups 与 entryGrouping）
+          const groupMeta = [];
+          const idToGroup = new Map();
+          const ext = (ccs.extensions && typeof ccs.extensions === 'object') ? ccs.extensions : {};
+          const bb = ext.baibaiToolkit && ext.baibaiToolkit.presetPromptGroups;
+          if (bb && Array.isArray(bb.groups) && bb.groups.length && bb.prompts) {
+            bb.groups.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((g) => {
+              groupMeta.push({ id: g.id, name: g.name || '未命名分组' });
+            });
+            Object.keys(bb.prompts).forEach((pid) => {
+              if (bb.prompts[pid] && bb.prompts[pid].groupId) idToGroup.set(pid, bb.prompts[pid].groupId);
+            });
+          } else if (Array.isArray(ext.entryGrouping) && ext.entryGrouping.length) {
+            ext.entryGrouping.forEach((g) => {
+              groupMeta.push({ id: g.id, name: g.name || '未命名分组' });
+              if (Array.isArray(g.memberIdentifiers)) {
+                g.memberIdentifiers.forEach((pid) => idToGroup.set(pid, g.id));
+              }
+            });
+          }
+
+          // 优先读取 ST 原生 #completion_prompt_manager_list DOM（可 100% 同步点击开关）
+          const domLis = Array.from(D.querySelectorAll('#completion_prompt_manager_list li.completion_prompt_manager_prompt'));
+          const items = [];
+          if (domLis.length) {
+            domLis.forEach((li) => {
+              const id = li.getAttribute('data-pm-identifier') || '';
+              if (!id) return;
+              const pObj = pMap.get(id);
+              const nameEl = li.querySelector('.completion_prompt_manager_prompt_name a, .completion_prompt_manager_prompt_name');
+              const tokEl = li.querySelector('.completion_prompt_manager_prompt_tokens');
+              const togBtn = li.querySelector('.prompt-manager-toggle-action');
+              const enabled = togBtn
+                ? togBtn.classList.contains('fa-toggle-on')
+                : !li.classList.contains('completion_prompt_manager_prompt_disabled');
+              const name = (nameEl ? nameEl.textContent.trim() : '') || (pObj && pObj.name) || id;
+              // 跳过纯装饰分割条
+              if (/^[╭╰]──/.test(name)) return;
+              items.push({
+                id,
+                name,
+                tokens: tokEl ? tokEl.textContent.trim() : '',
+                enabled,
+                marker: Boolean(pObj && pObj.marker),
+                groupId: idToGroup.get(id) || '__ungrouped__',
+                domToggle: togBtn || null,
+              });
+            });
+          } else {
+            // 兜底：从 chatCompletionSettings.prompt_order 读取
+            const orders = Array.isArray(ccs.prompt_order) ? ccs.prompt_order : [];
+            const ordObj = orders.find((o) => o && o.character_id === 100001) || orders.find((o) => o && o.character_id === 100000) || orders[0];
+            const ordList = (ordObj && Array.isArray(ordObj.order)) ? ordObj.order : [];
+            ordList.forEach((entry) => {
+              if (!entry || !entry.identifier) return;
+              const pObj = pMap.get(entry.identifier);
+              const name = (pObj && pObj.name) || entry.identifier;
+              if (/^[╭╰]──/.test(name)) return;
+              items.push({
+                id: entry.identifier,
+                name,
+                tokens: '',
+                enabled: entry.enabled !== false,
+                marker: Boolean(pObj && pObj.marker),
+                groupId: idToGroup.get(entry.identifier) || '__ungrouped__',
+                domToggle: null,
+              });
+            });
+          }
+
+          return { items, groupMeta };
+        };
+
+        const togglePresetPromptItem = (item) => {
+          if (item.domToggle) {
+            item.domToggle.click();
+            return true;
+          }
+          const ctx = getSTContext();
+          const ccs = ctx && ctx.chatCompletionSettings;
+          if (!ccs || !Array.isArray(ccs.prompt_order)) return false;
+          let changed = false;
+          ccs.prompt_order.forEach((ordObj) => {
+            if (!ordObj || !Array.isArray(ordObj.order)) return;
+            const found = ordObj.order.find((e) => e && e.identifier === item.id);
+            if (found) { found.enabled = !item.enabled; changed = true; }
+          });
+          if (changed && typeof ctx.saveSettingsDebounced === 'function') ctx.saveSettingsDebounced();
+          return changed;
+        };
+
+        const paintPresetSidebar = () => {
+          const curPresetName = getCurrentPresetName();
+          const sel = getPresetSelect();
+          const presetOpts = sel ? Array.from(sel.options).filter((o) => o.value || o.textContent.trim()) : [];
+          const { items, groupMeta } = readPresetEntries();
+          const enabledCnt = items.filter((x) => x.enabled).length;
+          const kw = overlaySearch.trim().toLowerCase();
+
+          let listHtml = '';
+          if (presetSideTab === 'switch') {
+            const filtered = kw ? presetOpts.filter((o) => o.textContent.toLowerCase().includes(kw)) : presetOpts;
+            listHtml = filtered.length
+              ? filtered.map((o) => {
+                  const on = sel.value === o.value;
+                  return `<button type="button" class="opt-item ${on ? 'active' : ''}" data-pick-preset="${escHtml(o.value)}"><span>${escHtml(o.textContent.trim())}</span><span>${on ? '✓' : ''}</span></button>`;
+                }).join('')
+              : '<div class="empty-box">未找到匹配的对话预设</div>';
+          } else {
+            const filteredItems = kw ? items.filter((x) => x.name.toLowerCase().includes(kw)) : items;
+            if (!filteredItems.length) {
+              listHtml = `<div class="empty-box">${items.length ? '没有找到匹配的预设条目' : '未读取到当前预设条目<br><small style="opacity:0.75;">可点右上角「原生预设页」打开一次后自动同步</small>'}</div>`;
+            } else if (groupMeta.length && !kw) {
+              const byGroup = new Map();
+              groupMeta.forEach((g) => byGroup.set(g.id, { id: g.id, name: g.name, items: [] }));
+              byGroup.set('__ungrouped__', { id: '__ungrouped__', name: '其他条目', items: [] });
+              filteredItems.forEach((it) => {
+                const bucket = byGroup.get(it.groupId) || byGroup.get('__ungrouped__');
+                bucket.items.push(it);
+              });
+              listHtml = Array.from(byGroup.values()).filter((g) => g.items.length > 0).map((g) => {
+                const onCnt = g.items.filter((x) => x.enabled).length;
+                const collapsed = presetCollapsedGroups.has(g.id);
+                return `
+                  <div class="ps-group">
+                    <button type="button" class="ps-group-head" data-ps-grp="${escHtml(g.id)}">
+                      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${collapsed ? '▸' : '▾'} ${escHtml(g.name)}</span>
+                      <span class="ps-group-cnt">${onCnt}/${g.items.length}</span>
+                    </button>
+                    ${collapsed ? '' : `
+                      <div class="ps-group-body">
+                        ${g.items.map((it) => `
+                          <div class="ps-row ${it.enabled ? '' : 'off'}">
+                            <div class="ps-row-main">
+                              <div class="ps-row-name">${escHtml(it.name)}</div>
+                              ${it.tokens || it.marker ? `<div class="ps-row-sub">${it.marker ? '系统槽位' : ''}${it.marker && it.tokens ? ' · ' : ''}${it.tokens ? escHtml(it.tokens) + ' tok' : ''}</div>` : ''}
+                            </div>
+                            <button type="button" class="switch ${it.enabled ? 'on' : ''}" data-ps-tog="${escHtml(it.id)}" aria-label="开关条目"></button>
+                          </div>
+                        `).join('')}
+                      </div>
+                    `}
+                  </div>
+                `;
+              }).join('');
+            } else {
+              listHtml = `<div class="ps-group"><div class="ps-group-body">${filteredItems.map((it) => `
+                <div class="ps-row ${it.enabled ? '' : 'off'}">
+                  <div class="ps-row-main">
+                    <div class="ps-row-name">${escHtml(it.name)}</div>
+                    ${it.tokens || it.marker ? `<div class="ps-row-sub">${it.marker ? '系统槽位' : ''}${it.marker && it.tokens ? ' · ' : ''}${it.tokens ? escHtml(it.tokens) + ' tok' : ''}</div>` : ''}
+                  </div>
+                  <button type="button" class="switch ${it.enabled ? 'on' : ''}" data-ps-tog="${escHtml(it.id)}" aria-label="开关条目"></button>
+                </div>
+              `).join('')}</div></div>`;
+            }
+          }
+
+          const prevScroll = mount.querySelector('.side-scroll') ? mount.querySelector('.side-scroll').scrollTop : 0;
+          mount.innerHTML = `
+            <div class="side-veil" data-close-overlay="1">
+              <aside class="side-drawer" role="dialog" aria-label="对话预设侧边栏">
+                <div class="side-head">
+                  <div style="min-width:0;">
+                    <div class="sheet-title">对话预设侧边栏</div>
+                    <div style="font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">当前：${escHtml(curPresetName)} · 已开 ${enabledCnt}/${items.length}</div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                    <button type="button" class="mini-btn" id="ps-open-native">原生页 ›</button>
+                    <button type="button" class="mm-x" data-close-overlay="1" aria-label="关闭">${SVG.close}</button>
+                  </div>
+                </div>
+                <div class="side-tabs">
+                  <button type="button" class="side-tab-btn ${presetSideTab === 'entries' ? 'active' : ''}" data-pstab="entries">条目开关 (${enabledCnt})</button>
+                  <button type="button" class="side-tab-btn ${presetSideTab === 'switch' ? 'active' : ''}" data-pstab="switch">切换预设 (${presetOpts.length})</button>
+                </div>
+                <div class="side-bar">
+                  <div class="search-wrap">
+                    ${SVG.search.replace('<svg', '<svg class="search-ico"')}
+                    <input class="search-inp" id="ps-search" type="text" placeholder="${presetSideTab === 'switch' ? '搜索预设名称…' : '搜索预设条目（如：文风、亲密、小剧场）…'}" value="${escHtml(overlaySearch)}">
+                  </div>
+                </div>
+                <div class="side-scroll">${listHtml}</div>
+              </aside>
+            </div>
+          `;
+          const newScroll = mount.querySelector('.side-scroll');
+          if (newScroll && prevScroll) newScroll.scrollTop = prevScroll;
+
+          mount.querySelectorAll('[data-close-overlay]').forEach((el) => {
+            el.addEventListener('click', (e) => {
+              if (el.classList.contains('side-veil') && e.target !== el) return;
+              activeOverlay = null;
+              renderOverlay();
+            });
+          });
+          mount.querySelector('#ps-open-native').addEventListener('click', () => openNativeDrawer('ai'));
+          mount.querySelectorAll('[data-pstab]').forEach((b) => {
+            b.addEventListener('click', () => {
+              presetSideTab = b.getAttribute('data-pstab');
+              overlaySearch = '';
+              paintPresetSidebar();
+            });
+          });
+          const sInp = mount.querySelector('#ps-search');
+          if (sInp) {
+            sInp.addEventListener('input', () => {
+              overlaySearch = sInp.value;
+              const pos = sInp.selectionStart;
+              paintPresetSidebar();
+              const nxt = mount.querySelector('#ps-search');
+              if (nxt) { nxt.focus(); try { nxt.setSelectionRange(pos, pos); } catch (_) {} }
+            });
+          }
+          mount.querySelectorAll('[data-ps-grp]').forEach((b) => {
+            b.addEventListener('click', () => {
+              const gid = b.getAttribute('data-ps-grp');
+              if (presetCollapsedGroups.has(gid)) presetCollapsedGroups.delete(gid);
+              else presetCollapsedGroups.add(gid);
+              paintPresetSidebar();
+            });
+          });
+          mount.querySelectorAll('[data-ps-tog]').forEach((sw) => {
+            sw.addEventListener('click', () => {
+              const pid = sw.getAttribute('data-ps-tog');
+              const found = items.find((x) => x.id === pid);
+              if (!found) return;
+              if (togglePresetPromptItem(found)) {
+                P.setTimeout(() => paintPresetSidebar(), 60);
+              }
+            });
+          });
+          mount.querySelectorAll('[data-pick-preset]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              triggerSTInput(sel, btn.getAttribute('data-pick-preset'));
+              showToast('已切换预设');
+              P.setTimeout(() => {
+                if (prefs.activeTab === 'control') renderTabContent(false);
+                paintPresetSidebar();
+              }, 220);
+            });
+          });
+        };
+
+        paintPresetSidebar();
         return;
       }
 

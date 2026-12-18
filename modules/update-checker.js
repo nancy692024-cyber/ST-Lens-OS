@@ -6,7 +6,7 @@ import {
   notify,
 } from './shared.js';
 
-export const CURRENT_VERSION = '2.5.5';
+export const CURRENT_VERSION = '2.5.6';
 export const OFFICIAL_REPO_OWNER = 'nancy692024-cyber';
 export const OFFICIAL_REPO_NAME = 'ST-Lens-OS';
 export const OFFICIAL_REPO_URL = 'https://github.com/nancy692024-cyber/ST-Lens-OS';
@@ -15,6 +15,17 @@ const STORAGE_KEY = 'lens_os_update_prefs_v3';
 const CHECK_COOLDOWN_MS = 3 * 60 * 1000; // 3 分钟静默冷却，仓库有任意文件提交都能快速提示
 
 export const CHANGELOG = [
+  {
+    version: '2.5.6',
+    date: '2026-12-18',
+    title: '彻底修复人设面具切换与指令分区 · 新增预设侧边栏 & 修复原生侧栏层级',
+    items: [
+      '彻底修复人设面具识别与切换不刷新问题：改为读取酒馆实时生效人设名与描述精准匹配，点击卡片瞬间点亮紫色选中圆点且不乱跳位置。',
+      '面具卡片排版调整：主标题直接显示角色名字，备注以小字胶囊显示在名字旁边。',
+      '新建/编辑面具新增独立「指令区」：界面分区编写更清爽，保存时自动以 [人设指令] 合并写入人设描述并随人设一同注入，卡片中也独立展示指令预览。',
+      '修复酒馆原生/第三方预设侧边栏（如柏宝箱）被抽屉 z-index 遮挡的问题；同时将中控台「对话预设」升级为右侧滑出侧边栏，支持一键切换预设与按分组折叠开关条目。',
+    ],
+  },
   {
     version: '2.5.5',
     date: '2026-12-18',
