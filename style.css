@@ -2034,8 +2034,8 @@ body #toast-container > .toast {
   }
 }
 /* =========================================================================
-   ✦ LENS OS 插件前端重构扩展层 (v2.3.0)
-   所有 --lens-* 变量均可通过「✦ 透镜工坊 → ④ 插件美化」或自定义 CSS 覆盖
+   ✦ LENS OS 插件前端重构扩展层 (v2.4.0)
+   所有 --lens-* 变量均可通过「✦ 透镜工坊 → 06 插件美化」或自定义 CSS 覆盖
    ========================================================================= */
 :root {
   --lens-bg: #13131a;
@@ -2057,7 +2057,7 @@ body #toast-container > .toast {
   --lens-font: var(--mufy-font, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif);
 }
 
-/* ① 酒馆菜单自选：隐藏与置顶支持 */
+/* 05 · 酒馆菜单自选：隐藏与置顶支持 */
 #options .options-content,
 #extensionsMenu {
   display: flex;
@@ -2655,3 +2655,272 @@ body.lens-home-mounted #chat > .mes[type="welcome_prompt"] {
   line-height: 1.65;
 }
 .lens-fav-empty small { display: block; margin-top: 4px; font-size: 11px; color: var(--lens-dim); }
+
+/* =========================================================================
+   ✦ v2.4.0 首页彻底纯净模式 + 角色卡自由行列布局 + 分页器 + 更新推送横幅
+   ========================================================================= */
+
+/* 1. 首页彻底隐藏底部输入框、欢迎助手提示文字、附挂插件状态栏与楼层胶囊 */
+body.lens-home-mounted #form_sheld,
+body:has(#chat > .welcomePanel) #form_sheld,
+body.lens-home-mounted #send_form,
+body:has(#chat > .welcomePanel) #send_form,
+body.lens-home-mounted #chat > :not(.welcomePanel),
+body:has(#chat > .welcomePanel) #chat > :not(.welcomePanel),
+body.lens-home-mounted #chat > .mes,
+body:has(#chat > .welcomePanel) #chat > .mes {
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+body.lens-home-mounted #chat > .welcomePanel,
+body:has(#chat > .welcomePanel) #chat > .welcomePanel {
+  padding-bottom: calc(36px + env(safe-area-inset-bottom)) !important;
+}
+
+/* 2. 首页「✦ 工坊」按钮右上角 NEW 更新推送红点 */
+#chat > .welcomePanel #lens-home-head button.lens-head-pill {
+  position: relative !important;
+  overflow: visible !important;
+}
+#chat > .welcomePanel #lens-home-head button.lens-head-pill.has-update::after {
+  content: "NEW";
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: linear-gradient(95deg, #f43f5e, #ec4899);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  box-shadow: 0 2px 8px rgba(244, 63, 94, 0.55);
+  pointer-events: none;
+}
+
+/* 3. 首页顶部版本更新推送横幅 */
+#chat > .welcomePanel #lens-update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: linear-gradient(100deg, rgba(134, 104, 235, 0.25), rgba(30, 29, 44, 0.92));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(183, 158, 255, 0.42);
+  color: #f3efff;
+  font-size: 12px;
+  line-height: 1.4;
+}
+#chat > .welcomePanel #lens-update-banner[hidden] {
+  display: none !important;
+}
+#chat > .welcomePanel #lens-update-banner .lens-upd-main {
+  flex: 1 1 0;
+  min-width: 0;
+  cursor: pointer;
+}
+#chat > .welcomePanel #lens-update-banner .lens-upd-close {
+  flex: 0 0 auto;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-radius: 50% !important;
+  color: rgba(235, 236, 248, 0.84) !important;
+  font-size: 14px !important;
+  cursor: pointer;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+}
+
+/* 4. 首页角色卡自定义布局控制栏 & 展开面板 */
+.lens-mode-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+#chat > .welcomePanel #lens-home-body button.lens-layout-btn {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--lens-edge, rgba(255,255,255,0.12)) !important;
+  background: rgba(24, 24, 34, 0.78) !important;
+  color: #f0f0fa !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-layout-btn.active {
+  background: var(--lens-accent-soft, rgba(134,104,235,0.26)) !important;
+  border-color: rgba(183, 158, 255, 0.56) !important;
+  color: #ffffff !important;
+}
+
+#lens-layout-panel {
+  border-radius: var(--lens-radius, 14px);
+  background: rgba(22, 21, 32, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(183, 158, 255, 0.28);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.44);
+}
+.lens-lp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+.lens-lp-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.lens-lp-lbl {
+  font-size: 11px;
+  color: var(--lens-dim, rgba(164,166,188,0.75));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lens-lp-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#chat > .welcomePanel #lens-home-body button.lens-lp-pill {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--lens-edge, rgba(255,255,255,0.12)) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: rgba(220, 222, 238, 0.86) !important;
+  font-size: 11.5px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-lp-pill.active {
+  background: var(--lens-accent, #8668eb) !important;
+  border-color: rgba(183, 158, 255, 0.7) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+.lens-lp-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+/* 5. 角色卡网格动态行列、比例、间距适配 */
+.lens-card-grid.lens-custom-grid {
+  grid-template-columns: repeat(var(--lens-grid-cols, 2), minmax(0, 1fr)) !important;
+  gap: var(--lens-grid-gap, 10px) !important;
+}
+.lens-card-grid .lens-char-card {
+  aspect-ratio: var(--lens-card-ratio, 3 / 4.15);
+}
+/* 1列宽卡模式 */
+.lens-card-grid[data-cols="1"] .lens-char-card {
+  max-height: 360px;
+}
+/* 3列紧凑排版 */
+.lens-card-grid[data-cols="3"] .lens-char-creator {
+  top: 6px; left: 6px; font-size: 9.5px; padding: 2px 6px; max-width: calc(100% - 36px);
+}
+.lens-card-grid[data-cols="3"] .lens-char-star {
+  top: 5px !important; right: 5px !important; width: 24px !important; height: 24px !important; min-width: 24px !important; min-height: 24px !important;
+}
+.lens-card-grid[data-cols="3"] .lens-char-scrim {
+  padding: 24px 7px 7px;
+}
+.lens-card-grid[data-cols="3"] .lens-char-name { font-size: 12.5px; }
+.lens-card-grid[data-cols="3"] .lens-char-tags { font-size: 9.5px; }
+.lens-card-grid[data-cols="3"] .lens-char-desc { font-size: 10px; }
+
+/* 4~5列精致画报墙排版 */
+.lens-card-grid[data-cols="4"] .lens-char-creator,
+.lens-card-grid[data-cols="5"] .lens-char-creator {
+  top: 4px; left: 4px; font-size: 8.5px; padding: 1px 5px; max-width: calc(100% - 28px);
+}
+.lens-card-grid[data-cols="4"] .lens-char-star,
+.lens-card-grid[data-cols="5"] .lens-char-star {
+  top: 4px !important; right: 4px !important; width: 21px !important; height: 21px !important; min-width: 21px !important; min-height: 21px !important;
+}
+.lens-card-grid[data-cols="4"] .lens-char-star svg,
+.lens-card-grid[data-cols="5"] .lens-char-star svg {
+  width: 11px; height: 11px;
+}
+.lens-card-grid[data-cols="4"] .lens-char-scrim,
+.lens-card-grid[data-cols="5"] .lens-char-scrim {
+  padding: 18px 5px 5px;
+}
+.lens-card-grid[data-cols="4"] .lens-char-name,
+.lens-card-grid[data-cols="5"] .lens-char-name { font-size: 11px; }
+.lens-card-grid[data-cols="4"] .lens-char-tags,
+.lens-card-grid[data-cols="5"] .lens-char-tags,
+.lens-card-grid[data-cols="4"] .lens-char-desc,
+.lens-card-grid[data-cols="5"] .lens-char-desc { display: none; }
+
+/* 6. 角色卡分页器（设置每页行数时自动显示） */
+.lens-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(24, 24, 34, 0.78);
+  border: 1px solid var(--lens-edge, rgba(255,255,255,0.1));
+}
+.lens-pager-info {
+  font-size: 11.5px;
+  color: var(--lens-muted, rgba(190,192,212,0.84));
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+#chat > .welcomePanel #lens-home-body button.lens-pager-btn {
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--lens-edge, rgba(255,255,255,0.14)) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #f4f4fa !important;
+  font-size: 12px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+}
+#chat > .welcomePanel #lens-home-body button.lens-pager-btn:disabled {
+  opacity: 0.35 !important;
+  cursor: not-allowed !important;
+}
