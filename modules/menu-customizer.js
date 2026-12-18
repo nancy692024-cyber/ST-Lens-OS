@@ -1,4 +1,4 @@
-/* Lens OS Module: ① 自选酒馆菜单选项 (#options ≡ 与 #extensionsMenu 🪄) */
+/* Lens OS Module: 05 自选酒馆菜单选项 (#options ≡ 与 #extensionsMenu 🪄) */
 import { getHostWindow, escHtml, notify, openWorkshop } from './shared.js';
 
 const STORAGE_KEY = 'lens_os_menu_customizer_v1';

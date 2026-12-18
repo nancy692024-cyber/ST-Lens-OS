@@ -216,15 +216,32 @@ export function initHomeHub() {
     }
   }
 
+  const DEFAULT_PLAZA_PREFS = {
+    sortBy: 'newest',
+    cols: 0,           // 0=自动(手机2列/桌面3列), 1..5
+    rows: 0,           // 0=不限(全显), 2|3|4|5|6|8
+    ratio: '3 / 4.15', // '3 / 4.15' | '2 / 3' | '1 / 1' | '4 / 3'
+    gap: 10,           // 6 | 10 | 14
+    showCreator: true,
+    showMeta: true,
+  };
+
   function loadPlazaPrefs() {
-    const def = { sortBy: 'newest' };
     try {
       const raw = P.localStorage.getItem(PLAZA_PREF_KEY);
-      if (!raw) return def;
+      if (!raw) return Object.assign({}, DEFAULT_PLAZA_PREFS);
       const p = JSON.parse(raw);
-      return { sortBy: ['newest', 'fav', 'name', 'random'].includes(p.sortBy) ? p.sortBy : 'newest' };
+      return {
+        sortBy: ['newest', 'fav', 'name', 'random'].includes(p.sortBy) ? p.sortBy : 'newest',
+        cols: [0, 1, 2, 3, 4, 5].includes(Number(p.cols)) ? Number(p.cols) : 0,
+        rows: [0, 2, 3, 4, 5, 6, 8].includes(Number(p.rows)) ? Number(p.rows) : 0,
+        ratio: ['3 / 4.15', '2 / 3', '1 / 1', '4 / 3'].includes(p.ratio) ? p.ratio : '3 / 4.15',
+        gap: [6, 10, 14].includes(Number(p.gap)) ? Number(p.gap) : 10,
+        showCreator: p.showCreator !== false,
+        showMeta: p.showMeta !== false,
+      };
     } catch (_) {
-      return def;
+      return Object.assign({}, DEFAULT_PLAZA_PREFS);
     }
   }
 
@@ -236,6 +253,8 @@ export function initHomeHub() {
   let selectedTag = 'ALL';
   let selectedCreator = '';
   let tagsExpanded = false;
+  let layoutPanelOpen = false;
+  let charPage = 1;
   let favSearch = '';
   let sortMode = false;
   let randomSeedMap = new Map();
@@ -769,7 +788,7 @@ export function initHomeHub() {
   }
 
   function hideWelcomeClutter(wp, recentList) {
-    const keepIds = new Set(['lens-home-head', 'lens-home-tabs', 'lens-home-body']);
+    const keepIds = new Set(['lens-home-head', 'lens-update-banner', 'lens-home-tabs', 'lens-home-body']);
     const listHost = recentList.parentElement;
     if (listHost) {
       for (const el of Array.from(listHost.children)) {
@@ -784,6 +803,12 @@ export function initHomeHub() {
       if (el === recentList || el === keepBranch || keepIds.has(el.id)) continue;
       if (isExpandMoreNode(el)) { el.classList.add('lens-recent-more-btn'); el.classList.remove('lens-welcome-hidden'); continue; }
       el.classList.add('lens-welcome-hidden');
+    }
+    const chatEl = D.getElementById('chat');
+    if (chatEl) {
+      for (const el of Array.from(chatEl.children)) {
+        if (el !== wp) el.classList.add('lens-welcome-hidden');
+      }
     }
   }
 
@@ -858,12 +883,50 @@ export function initHomeHub() {
     body.hidden = isRecent;
     if (isRecent) { sortMode = false; return; }
 
-    // 视图 1：角色卡主视图（分类逻辑清晰：全部角色 vs 按作者严格分离）
+    // 视图 1：角色卡主视图（分类逻辑清晰 + 自由行列/比例/间距布局与分页）
     if (store.activeTab === 'chars') {
       const allCards = getAllCharacterCards();
       const allTags = collectPopularTags(allCards);
       const visibleTags = tagsExpanded ? allTags : allTags.slice(0, 7);
       const kw = charSearch.trim().toLowerCase();
+
+      const effCols = plazaPrefs.cols > 0 ? plazaPrefs.cols : ((P.innerWidth || 390) >= 640 ? 3 : 2);
+      const layoutCustom = plazaPrefs.cols !== 0 || plazaPrefs.rows !== 0 || plazaPrefs.ratio !== '3 / 4.15' || plazaPrefs.gap !== 10 || !plazaPrefs.showCreator || !plazaPrefs.showMeta;
+      const layoutBtnText = plazaPrefs.cols > 0 || plazaPrefs.rows > 0
+        ? `⊞ ${plazaPrefs.cols > 0 ? plazaPrefs.cols + '列' : '自动'}${plazaPrefs.rows > 0 ? '×' + plazaPrefs.rows + '行' : ''}`
+        : '⊞ 布局';
+
+      const layoutPanelHtml = (charViewMode === 'all' && layoutPanelOpen) ? `
+        <div id="lens-layout-panel">
+          <div class="lens-lp-head">
+            <span>⊞ 首页角色卡布局设置</span>
+            <button type="button" class="lens-lp-pill" id="lens-lp-reset">恢复默认</button>
+          </div>
+          <div class="lens-lp-group">
+            <div class="lens-lp-lbl"><span>每行列数</span><span>当前：${plazaPrefs.cols === 0 ? `自动 (${effCols}列)` : `${plazaPrefs.cols} 列`}</span></div>
+            <div class="lens-lp-pills">
+              ${[0, 1, 2, 3, 4, 5].map((n) => `<button type="button" class="lens-lp-pill ${plazaPrefs.cols === n ? 'active' : ''}" data-lp-cols="${n}">${n === 0 ? '自动' : n + '列'}</button>`).join('')}
+            </div>
+          </div>
+          <div class="lens-lp-group">
+            <div class="lens-lp-lbl"><span>每页显示行数（自动分页）</span><span>${plazaPrefs.rows === 0 ? '不限（全部展开）' : `每页 ${plazaPrefs.rows} 行 · ${effCols * plazaPrefs.rows} 张`}</span></div>
+            <div class="lens-lp-pills">
+              ${[0, 2, 3, 4, 5, 6, 8].map((r) => `<button type="button" class="lens-lp-pill ${plazaPrefs.rows === r ? 'active' : ''}" data-lp-rows="${r}">${r === 0 ? '不限' : r + '行'}</button>`).join('')}
+            </div>
+          </div>
+          <div class="lens-lp-group">
+            <div class="lens-lp-lbl"><span>卡片比例 & 间距</span></div>
+            <div class="lens-lp-pills">
+              ${[['3 / 4.15', '竖版 3:4'], ['2 / 3', '修长 2:3'], ['1 / 1', '方形 1:1'], ['4 / 3', '横版 4:3']].map(([val, lbl]) => `<button type="button" class="lens-lp-pill ${plazaPrefs.ratio === val ? 'active' : ''}" data-lp-ratio="${val}">${lbl}</button>`).join('')}
+              ${[[6, '紧凑'], [10, '标准'], [14, '宽松']].map(([g, lbl]) => `<button type="button" class="lens-lp-pill ${plazaPrefs.gap === g ? 'active' : ''}" data-lp-gap="${g}">${lbl}间距</button>`).join('')}
+            </div>
+          </div>
+          <div class="lens-lp-toggles">
+            <button type="button" class="lens-lp-pill ${plazaPrefs.showCreator ? 'active' : ''}" id="lens-lp-creator">${plazaPrefs.showCreator ? '✓ 显示 @作者' : '✕ 隐藏 @作者'}</button>
+            <button type="button" class="lens-lp-pill ${plazaPrefs.showMeta ? 'active' : ''}" id="lens-lp-meta">${plazaPrefs.showMeta ? '✓ 显示标签与简介' : '✕ 仅显示立绘与名字'}</button>
+          </div>
+        </div>
+      ` : '';
 
       let contentHtml = '';
       if (charViewMode === 'creators') {
@@ -906,24 +969,42 @@ export function initHomeHub() {
             return randomSeedMap.get(a.avatar) - randomSeedMap.get(b.avatar);
           });
         }
+
+        const usePaging = plazaPrefs.rows > 0;
+        const pageSize = usePaging ? Math.max(1, effCols * plazaPrefs.rows) : filtered.length;
+        const totalPages = usePaging ? Math.max(1, Math.ceil(filtered.length / pageSize)) : 1;
+        if (charPage > totalPages) charPage = totalPages;
+        if (charPage < 1) charPage = 1;
+        const shownCards = usePaging ? filtered.slice((charPage - 1) * pageSize, charPage * pageSize) : filtered;
+
         const creatorBanner = selectedCreator
           ? `<div class="lens-creator-banner"><span>正在查看 <strong>@${escHtml(selectedCreator)}</strong> 的角色卡 (${filtered.length})</span><button type="button" class="lens-head-pill" id="lens-clear-creator">查看全部</button></div>`
           : '';
-        const gridHtml = filtered.length
-          ? `<div class="lens-card-grid">${filtered.map((c) => `
+
+        const gridStyle = `--lens-grid-cols:${effCols};--lens-grid-gap:${plazaPrefs.gap}px;--lens-card-ratio:${plazaPrefs.ratio};`;
+        const gridHtml = shownCards.length
+          ? `<div class="lens-card-grid ${plazaPrefs.cols > 0 || plazaPrefs.gap !== 10 ? 'lens-custom-grid' : ''}" data-cols="${effCols}" style="${gridStyle}">${shownCards.map((c) => `
               <article class="lens-char-card" data-open-detail="${escHtml(c.avatar)}">
                 <img class="lens-char-pic" src="${escHtml(c.fullUrl)}" data-fb="${escHtml(c.thumbUrl)}" alt="${escHtml(c.name)}" loading="lazy">
-                <div class="lens-char-creator">@${escHtml(c.creator)}</div>
+                ${plazaPrefs.showCreator ? `<div class="lens-char-creator">@${escHtml(c.creator)}</div>` : ''}
                 <button type="button" class="lens-char-star ${c.starred ? 'on' : ''}" data-star-av="${escHtml(c.avatar)}" aria-label="收藏">${c.starred ? STAR_FILLED_SVG : STAR_OUTLINE_SVG}</button>
                 <div class="lens-char-scrim">
                   <div class="lens-char-name">${escHtml(c.name)}</div>
-                  <div class="lens-char-tags">${escHtml(c.tags.length ? c.tags.slice(0, 3).join(' / ') : '未设置标签')}</div>
-                  <div class="lens-char-desc">${escHtml(c.summary)}</div>
+                  ${plazaPrefs.showMeta ? `<div class="lens-char-tags">${escHtml(c.tags.length ? c.tags.slice(0, 3).join(' / ') : '未设置标签')}</div><div class="lens-char-desc">${escHtml(c.summary)}</div>` : ''}
                 </div>
               </article>
             `).join('')}</div>`
           : `<div class="lens-fav-empty">没有符合条件的角色卡<small>点右上角「+ 导入」或「卡库」即可快速导入新角色卡</small></div>`;
-        contentHtml = creatorBanner + gridHtml;
+
+        const pagerHtml = (usePaging && totalPages > 1) ? `
+          <div class="lens-pager">
+            <button type="button" class="lens-pager-btn" id="lens-page-prev" ${charPage <= 1 ? 'disabled' : ''}>‹ 上一页</button>
+            <span class="lens-pager-info">第 ${charPage} / ${totalPages} 页 · 共 ${filtered.length} 张</span>
+            <button type="button" class="lens-pager-btn" id="lens-page-next" ${charPage >= totalPages ? 'disabled' : ''}>下一页 ›</button>
+          </div>
+        ` : '';
+
+        contentHtml = creatorBanner + gridHtml + pagerHtml;
       }
 
       body.innerHTML = `
@@ -940,14 +1021,18 @@ export function initHomeHub() {
             <button type="button" class="lens-mode-btn ${charViewMode === 'creators' ? 'active' : ''}" data-cmode="creators">按作者</button>
           </div>
           ${charViewMode === 'all' ? `
-            <select class="lens-sort-sel" id="lens-char-sort" aria-label="排序">
-              <option value="newest" ${plazaPrefs.sortBy === 'newest' ? 'selected' : ''}>最新添加</option>
-              <option value="fav" ${plazaPrefs.sortBy === 'fav' ? 'selected' : ''}>收藏优先</option>
-              <option value="name" ${plazaPrefs.sortBy === 'name' ? 'selected' : ''}>按名称</option>
-              <option value="random" ${plazaPrefs.sortBy === 'random' ? 'selected' : ''}>随机</option>
-            </select>
+            <div class="lens-mode-right">
+              <button type="button" class="lens-layout-btn ${layoutPanelOpen || layoutCustom ? 'active' : ''}" id="lens-layout-toggle-btn" title="自定义角色卡行列与比例">${escHtml(layoutBtnText)}</button>
+              <select class="lens-sort-sel" id="lens-char-sort" aria-label="排序">
+                <option value="newest" ${plazaPrefs.sortBy === 'newest' ? 'selected' : ''}>最新添加</option>
+                <option value="fav" ${plazaPrefs.sortBy === 'fav' ? 'selected' : ''}>收藏优先</option>
+                <option value="name" ${plazaPrefs.sortBy === 'name' ? 'selected' : ''}>按名称</option>
+                <option value="random" ${plazaPrefs.sortBy === 'random' ? 'selected' : ''}>随机</option>
+              </select>
+            </div>
           ` : `<span style="font-size:11.5px;color:var(--lens-dim);">点击作者查看其全部作品</span>`}
         </div>
+        ${layoutPanelHtml}
         ${charViewMode === 'all' && allTags.length ? `
           <div class="lens-tags-row ${tagsExpanded ? 'expanded' : ''}">
             <button type="button" class="lens-tag-chip ${selectedTag === 'ALL' ? 'active' : ''}" data-tag="ALL">全部</button>
@@ -969,6 +1054,7 @@ export function initHomeHub() {
       if (sInp) {
         sInp.addEventListener('input', () => {
           charSearch = sInp.value;
+          charPage = 1;
           const pos = sInp.selectionStart;
           renderHomeBody(wp);
           const nxt = body.querySelector('#lens-char-search');
@@ -980,21 +1066,45 @@ export function initHomeHub() {
       body.querySelectorAll('[data-cmode]').forEach((b) => {
         b.addEventListener('click', () => {
           charViewMode = b.getAttribute('data-cmode');
-          if (charViewMode === 'creators') { selectedCreator = ''; selectedTag = 'ALL'; }
+          charPage = 1;
+          if (charViewMode === 'creators') { selectedCreator = ''; selectedTag = 'ALL'; layoutPanelOpen = false; }
           renderHomeBody(wp);
         });
       });
+      const lpToggle = body.querySelector('#lens-layout-toggle-btn');
+      if (lpToggle) lpToggle.addEventListener('click', () => { layoutPanelOpen = !layoutPanelOpen; renderHomeBody(wp); });
+
+      body.querySelectorAll('[data-lp-cols]').forEach((b) => {
+        b.addEventListener('click', () => { plazaPrefs.cols = Number(b.getAttribute('data-lp-cols')); charPage = 1; savePlazaPrefs(); renderHomeBody(wp); });
+      });
+      body.querySelectorAll('[data-lp-rows]').forEach((b) => {
+        b.addEventListener('click', () => { plazaPrefs.rows = Number(b.getAttribute('data-lp-rows')); charPage = 1; savePlazaPrefs(); renderHomeBody(wp); });
+      });
+      body.querySelectorAll('[data-lp-ratio]').forEach((b) => {
+        b.addEventListener('click', () => { plazaPrefs.ratio = b.getAttribute('data-lp-ratio'); savePlazaPrefs(); renderHomeBody(wp); });
+      });
+      body.querySelectorAll('[data-lp-gap]').forEach((b) => {
+        b.addEventListener('click', () => { plazaPrefs.gap = Number(b.getAttribute('data-lp-gap')); savePlazaPrefs(); renderHomeBody(wp); });
+      });
+      const lpCr = body.querySelector('#lens-lp-creator');
+      if (lpCr) lpCr.addEventListener('click', () => { plazaPrefs.showCreator = !plazaPrefs.showCreator; savePlazaPrefs(); renderHomeBody(wp); });
+      const lpMeta = body.querySelector('#lens-lp-meta');
+      if (lpMeta) lpMeta.addEventListener('click', () => { plazaPrefs.showMeta = !plazaPrefs.showMeta; savePlazaPrefs(); renderHomeBody(wp); });
+      const lpReset = body.querySelector('#lens-lp-reset');
+      if (lpReset) lpReset.addEventListener('click', () => { plazaPrefs = Object.assign({}, DEFAULT_PLAZA_PREFS, { sortBy: plazaPrefs.sortBy }); charPage = 1; savePlazaPrefs(); renderHomeBody(wp); notify('已恢复默认角色卡布局', 'info'); });
+
       const sortSel = body.querySelector('#lens-char-sort');
       if (sortSel) {
         sortSel.addEventListener('change', () => {
           plazaPrefs.sortBy = sortSel.value;
+          charPage = 1;
           if (plazaPrefs.sortBy === 'random') randomSeedMap.clear();
           savePlazaPrefs();
           renderHomeBody(wp);
         });
       }
       body.querySelectorAll('[data-tag]').forEach((b) => {
-        b.addEventListener('click', () => { selectedTag = b.getAttribute('data-tag'); renderHomeBody(wp); });
+        b.addEventListener('click', () => { selectedTag = b.getAttribute('data-tag'); charPage = 1; renderHomeBody(wp); });
       });
       const tExp = body.querySelector('#lens-tags-toggle');
       if (tExp) tExp.addEventListener('click', () => { tagsExpanded = !tagsExpanded; renderHomeBody(wp); });
@@ -1002,11 +1112,17 @@ export function initHomeHub() {
         r.addEventListener('click', () => {
           selectedCreator = r.getAttribute('data-pick-creator');
           charViewMode = 'all';
+          charPage = 1;
           renderHomeBody(wp);
         });
       });
       const clrCr = body.querySelector('#lens-clear-creator');
-      if (clrCr) clrCr.addEventListener('click', () => { selectedCreator = ''; renderHomeBody(wp); });
+      if (clrCr) clrCr.addEventListener('click', () => { selectedCreator = ''; charPage = 1; renderHomeBody(wp); });
+      const prevBtn = body.querySelector('#lens-page-prev');
+      if (prevBtn) prevBtn.addEventListener('click', () => { if (charPage > 1) { charPage--; renderHomeBody(wp); if (chatScroller) chatScroller.scrollTop = 0; } });
+      const nextBtn = body.querySelector('#lens-page-next');
+      if (nextBtn) nextBtn.addEventListener('click', () => { charPage++; renderHomeBody(wp); if (chatScroller) chatScroller.scrollTop = 0; });
+
       body.querySelectorAll('[data-star-av]').forEach((b) => {
         b.addEventListener('click', (e) => {
           e.preventDefault(); e.stopPropagation();
@@ -1219,6 +1335,9 @@ export function initHomeHub() {
     updateTabCounts(wp);
     renderHomeBody(wp);
     autoExpandRecentChats(wp);
+    if (P.__lensOS && P.__lensOS.updateChecker && typeof P.__lensOS.updateChecker.syncHomeBanner === 'function') {
+      P.__lensOS.updateChecker.syncHomeBanner();
+    }
   }
 
   function mountExtensionsBookmarkBtn() {
@@ -1257,7 +1376,7 @@ export function initHomeHub() {
     if (dead) return;
     for (const r of recs) {
       const t = r.target;
-      if (t && t.closest && (t.closest('#lens-home-head') || t.closest('#lens-home-tabs') || t.closest('#lens-home-body') || t.closest('#lens-home-modal-host'))) continue;
+      if (t && t.closest && (t.closest('#lens-home-head') || t.closest('#lens-update-banner') || t.closest('#lens-home-tabs') || t.closest('#lens-home-body') || t.closest('#lens-home-modal-host'))) continue;
       scheduleSync();
       break;
     }
@@ -1298,7 +1417,7 @@ export function initHomeHub() {
       boundEvents.forEach(([ev, fn]) => { try { ctx.eventSource.removeListener(ev, fn); } catch (_) {} });
     }
     D.body.classList.remove('lens-home-mounted');
-    D.querySelectorAll('#lens-home-head, #lens-home-tabs, #lens-home-body, #lens-fav-ext-btn, .lens-chat-star-btn').forEach((el) => el.remove());
+    D.querySelectorAll('#lens-home-head, #lens-update-banner, #lens-home-tabs, #lens-home-body, #lens-fav-ext-btn, .lens-chat-star-btn').forEach((el) => el.remove());
     if (P[INSTANCE] && P[INSTANCE].destroy === destroy) delete P[INSTANCE];
   }
 

@@ -1,4 +1,4 @@
-/* Lens OS Module: ② 本轮提示词透视（搜索+插件归属） & ③ AI 原始回复与原生思维链全量 Token */
+/* Lens OS Module: 02 本轮提示词透视（搜索+插件归属） & AI 原始回复与原生思维链全量 Token */
 import {
   getHostWindow,
   getSTContext,
@@ -610,8 +610,8 @@ export function initPromptInspector() {
 
       container.innerHTML = `
         <div class="ws-seg-2">
-          <button type="button" class="ws-seg-btn ${subTab === 'prompt' ? 'active' : ''}" data-st="prompt">② 本轮发送提示词</button>
-          <button type="button" class="ws-seg-btn ${subTab === 'response' ? 'active' : ''}" data-st="response">③ AI 原始回复 & Token</button>
+          <button type="button" class="ws-seg-btn ${subTab === 'prompt' ? 'active' : ''}" data-st="prompt">本轮发送提示词</button>
+          <button type="button" class="ws-seg-btn ${subTab === 'response' ? 'active' : ''}" data-st="response">AI 原始回复 & Token</button>
         </div>
         ${historyRecords.length > 1 ? `
           <select class="ws-sel" id="pi-turn-sel">

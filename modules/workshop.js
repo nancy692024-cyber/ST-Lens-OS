@@ -127,6 +127,8 @@ const WORKSHOP_CSS = `
 
   .ws-seg-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; border-radius: 999px; background: var(--elev); border: 1px solid var(--edge); }
   .ws-seg-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 999px; background: var(--elev); border: 1px solid var(--edge); }
+  .ws-seg-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px; border-radius: 999px; background: var(--elev); border: 1px solid var(--edge); }
+  .ws-seg-4 .ws-seg-btn { font-size: 11.5px; padding: 0 2px; }
   .ws-seg-btn {
     height: 33px; border: none; border-radius: 999px; background: transparent;
     color: var(--muted); font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
@@ -297,12 +299,13 @@ const WORKSHOP_CSS = `
 
 const PAGE_META = {
   home: { title: '✦ 透镜工坊 (Lens OS)', sub: '独立前端工具箱 · 100% 保留 ☰ 原版中控台' },
-  menus: { title: '① 酒馆菜单自选', sub: '自由显示、隐藏或置顶 ≡ 与 🪄 菜单项' },
-  inspector: { title: '②③ 提示词透视 & AI 原始回复', sub: '关键词搜索、来源插件归属、原生思维链与全量 Token' },
-  theme: { title: '④ 插件美化 & AI 开发文档', sub: '5 套内置皮肤、自定义 CSS 注入与 THEME_GUIDE.md' },
-  importer: { title: '⑤ 便捷智能导入', sub: '自动识别 PNG / JSON / ZIP 类型并选择是否立即应用' },
-  guide: { title: '⑥ 零基础保姆级新手指南', sub: '专为从未玩过酒馆的新手打造 · 8 课教程 + 实时自检' },
-  kaku: { title: '⑦ 克克卡库 v4.1.6 联动', sub: '链接互通直推 / 备份导出包解析 / WebDAV 云同步' },
+  guide: { title: '01 · 新手 & Mufy 上手指南', sub: 'Mufy 1 对 1 对照 · 8 课教程 · 3 步自检 · 黑话词典' },
+  inspector: { title: '02 · 提示词透视 & AI 原始回复', sub: '关键词搜索、来源插件归属、原生思维链与全量 Token' },
+  importer: { title: '03 · 便捷智能导入', sub: '自动识别 PNG / JSON / ZIP 类型并选择是否立即应用' },
+  kaku: { title: '04 · 克克卡库 v4.1.6 联动', sub: '链接互通直推 / 备份导出包解析 / WebDAV 云同步' },
+  menus: { title: '05 · 酒馆菜单自选', sub: '自由显示、隐藏或置顶 ≡ 与 🪄 菜单项' },
+  theme: { title: '06 · 插件美化 & AI 开发文档', sub: '5 套内置皮肤、自定义 CSS 注入与 THEME_GUIDE.md' },
+  updates: { title: '07 · 版本更新与推送中心', sub: '自动检测 GitHub 新版本、首页更新推送与更新日志' },
 };
 
 export function initWorkshop(modules) {
@@ -364,44 +367,53 @@ export function initWorkshop(modules) {
     const body = shadow.querySelector('#ws-body');
     if (currentPage === 'home') {
       const turnCnt = modules.promptInspector ? modules.promptInspector.getHistory().length : 0;
+      const updSt = modules.updateChecker ? modules.updateChecker.getState() : { currentVersion: '2.4.0', hasUpdate: false, latestVersion: '' };
       body.innerHTML = `
         <div class="ws-grid">
           <button type="button" class="ws-tile wide" data-go="guide" style="background:linear-gradient(105deg,var(--acc-soft),var(--card));border-color:rgba(183,158,255,0.4);">
             <div>
-              <div class="ws-tile-name">📖 ⑥ 零基础保姆级新手指南（3 步上车自检 + 8 课教程）</div>
-              <div class="ws-tile-desc" style="margin-top:3px;">第一次玩酒馆？先点这里看懂全部概念、一键检测 API/角色卡/面具配置</div>
+              <div class="ws-tile-name">📖 01 · 新手 & Mufy 玩家上手指南</div>
+              <div class="ws-tile-desc" style="margin-top:3px;">专属 Mufy → 酒馆 1 对 1 对照表 + 3 步上车自检 + 8 课保姆教程</div>
             </div>
             <span style="font-size:18px;color:var(--acc-hi);">›</span>
           </button>
 
           <button type="button" class="ws-tile" data-go="inspector">
             <div class="ws-tile-ico">🔍</div>
-            <div class="ws-tile-name">②③ 提示词与原文透视</div>
-            <div class="ws-tile-desc">搜关键词、标注预设/插件来源、看原生思维链与全部 Token（已捕获 ${turnCnt} 轮）</div>
+            <div class="ws-tile-name">02 · 提示词与原文透视</div>
+            <div class="ws-tile-desc">搜关键词、标预设/插件来源、看原生思维链与全量 Token（已捕获 ${turnCnt} 轮）</div>
           </button>
 
           <button type="button" class="ws-tile" data-go="importer">
             <div class="ws-tile-ico">📥</div>
-            <div class="ws-tile-name">⑤ 便捷智能导入</div>
+            <div class="ws-tile-name">03 · 便捷智能导入</div>
             <div class="ws-tile-desc">自动识别角色卡、世界书、预设、正则、主题与 ZIP，自选是否立即应用</div>
           </button>
 
           <button type="button" class="ws-tile" data-go="kaku">
             <div class="ws-tile-ico">🗂️</div>
-            <div class="ws-tile-name">⑦ 克克卡库联动</div>
+            <div class="ws-tile-name">04 · 克克卡库联动</div>
             <div class="ws-tile-desc">适配克克卡库 v4.1.6：酒馆互通直推 / 备份包直导 / WebDAV 云同步</div>
           </button>
 
           <button type="button" class="ws-tile" data-go="menus">
             <div class="ws-tile-ico">🎛️</div>
-            <div class="ws-tile-name">① 酒馆菜单自选</div>
+            <div class="ws-tile-name">05 · 酒馆菜单自选</div>
             <div class="ws-tile-desc">自由显示、隐藏或置顶左下角 ≡ 与 🪄 里的任意功能与第三方插件</div>
           </button>
 
           <button type="button" class="ws-tile wide" data-go="theme">
             <div>
-              <div class="ws-tile-name">🎨 ④ 插件美化皮肤 & 发给 AI 的开发文档 (THEME_GUIDE.md)</div>
+              <div class="ws-tile-name">🎨 06 · 插件美化皮肤 & AI 开发文档 (THEME_GUIDE.md)</div>
               <div class="ws-tile-desc" style="margin-top:3px;">一键切 5 套皮肤、注入自定义 CSS，或把标准美化文档发给任意 AI 帮你写皮肤</div>
+            </div>
+            <span style="font-size:18px;color:var(--acc-hi);">›</span>
+          </button>
+
+          <button type="button" class="ws-tile wide" data-go="updates">
+            <div>
+              <div class="ws-tile-name">🚀 07 · 版本更新与推送中心 ${updSt.hasUpdate ? `<span class="ws-badge" style="margin-left:6px;color:#fecdd3;border-color:rgba(244,63,94,0.5);background:rgba(244,63,94,0.22);">NEW v${escHtml(updSt.latestVersion)}</span>` : ''}</div>
+              <div class="ws-tile-desc" style="margin-top:3px;">当前 v${escHtml(updSt.currentVersion)} · 绑定 GitHub 仓库自动推送新版本提醒与更新日志</div>
             </div>
             <span style="font-size:18px;color:var(--acc-hi);">›</span>
           </button>
@@ -429,6 +441,8 @@ export function initWorkshop(modules) {
       modules.newbieGuide.renderPanel(body, pageState);
     } else if (currentPage === 'kaku' && modules.kakuSync) {
       modules.kakuSync.renderPanel(body, pageState);
+    } else if (currentPage === 'updates' && modules.updateChecker) {
+      modules.updateChecker.renderPanel(body, pageState);
     }
   }
 

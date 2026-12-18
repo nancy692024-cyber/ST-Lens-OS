@@ -211,6 +211,7 @@ export function initActionDock() {
     }
 
     function mountDockOnMessage(mesEl) {
+      if (D.querySelector('#chat > .welcomePanel')) return;
       if (!mesEl || mesEl.classList.contains('smallSysMes')) return;
       if (mesEl.getAttribute('type') === 'welcome_prompt') return;
       if (mesEl.getAttribute('is_user') === 'true') {
@@ -313,6 +314,10 @@ export function initActionDock() {
       if (dead) return;
       const chat = D.getElementById('chat');
       if (!chat) return;
+      if (chat.querySelector(':scope > .welcomePanel')) {
+        chat.querySelectorAll('.' + DOCK_CLASS).forEach((el) => el.remove());
+        return;
+      }
       chat.querySelectorAll(':scope > .mes[is_user="false"]:not(.smallSysMes)').forEach(mountDockOnMessage);
     }
 

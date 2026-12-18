@@ -1,4 +1,4 @@
-/* Lens OS Module: ⑤ 便捷智能导入（PNG / JSON / ZIP 自动指纹识别 + 可选是否直接应用） */
+/* Lens OS Module: 03 便捷智能导入（PNG / JSON / ZIP 自动指纹识别 + 可选是否直接应用） */
 import {
   getHostWindow,
   getSTContext,

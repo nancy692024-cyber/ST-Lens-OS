@@ -1,4 +1,4 @@
-/* Lens OS Module: ⑦ 克克卡库 (v4.1.6) 深度联动（酒馆互通直推 / 备份导出包解析 / WebDAV KakuSync 云拉取） */
+/* Lens OS Module: 04 克克卡库 (v4.1.6) 深度联动（酒馆互通直推 / 备份导出包解析 / WebDAV KakuSync 云拉取） */
 import {
   getHostWindow,
   getSTContext,
